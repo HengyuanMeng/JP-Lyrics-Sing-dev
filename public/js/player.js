@@ -335,7 +335,7 @@ function updateKaraoke(line, t) {
   const en = isWordMarks();
   const lines = state.song.lines;
   const kj = buildKaraoke(jp, 'rt, .w-ro, .en-note, .liaison-arc, .en-brk');
-  const { p, weighted } = karaokeProgress(lines, lines.indexOf(line), t);
+  const { p, weighted } = karaokeProgress(lines, state.activeIdx, t);
   // 无逐字时间轴时按音拍加权（汉字按读音拍数），有逐字时间轴时按字；英语按字符均匀推进
   applySung(kj, (!en && weighted) ? weightedChars(line, p, kj.chars.length) : p * kj.chars.length);
   const ro = line._el.querySelector('.ro');
@@ -694,19 +694,18 @@ function updateTimeUI() {
   const cur = $('#time-cur');
   const dur = $('#time-dur');
   const bar = $('#seek');
-  if (player.mode === 'timer') {
-    cur.textContent = fmtTime(lyricTime());
-    const total = timerEnd();
-    dur.textContent = total ? fmtTime(total, 0) : '--:--';
-    if (!bar._dragging) bar.value = total ? String(Math.min(1000, lyricTime() / total * 1000)) : '0';
-  } else {
-    const a = audio();
-    const d = a.duration;
-    cur.textContent = fmtTime(a.currentTime || 0);
-    dur.textContent = Number.isFinite(d) ? fmtTime(d, 0) : '--:--';
-    if (!bar._dragging) bar.value = Number.isFinite(d) && d > 0 ? String((a.currentTime / d) * 1000) : '0';
-  }
-  bar.style?.setProperty('--progress', Number(bar.value) / 10 + '%');
+  const timer = player.mode === 'timer';
+  const time = timer ? lyricTime() : audio().currentTime || 0;
+  const total = timer ? timerEnd() : audio().duration;
+  const currentText = fmtTime(time);
+  const durationText = Number.isFinite(total) && total > 0 ? fmtTime(total, 0) : '--:--';
+  // 逐字同步跟随每一帧，时间文本只在显示值改变时更新。
+  if (cur.textContent !== currentText) cur.textContent = currentText;
+  if (dur.textContent !== durationText) dur.textContent = durationText;
+  const progress = total > 0 ? Math.round(Math.min(1, Math.max(0, time / total)) * 1000) : 0;
+  if (!bar._dragging && Number(bar.value) !== progress) bar.value = String(progress);
+  const fill = Number(bar.value) / 10 + '%';
+  if (bar.style?.getPropertyValue?.('--progress') !== fill) bar.style?.setProperty('--progress', fill);
 }
 
 function updatePlayUI() {

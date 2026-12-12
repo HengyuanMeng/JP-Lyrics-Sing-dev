@@ -178,10 +178,13 @@ async function playlist(id) {
 }
 
 /** 分批补齐第 1001 首之后的曲目元数据（Worker 单批上限 100）。 */
-async function playlistTracks(ids) {
+async function playlistTracks(ids, { artwork = false } = {}) {
+  if (artwork && neteaseDisabled()) return { tracks: [] };
   const list = (Array.isArray(ids) ? ids : []).map(String).slice(0, 100);
   if (!list.length) return { tracks: [] };
-  return proxyJson(`/api/playlist/tracks?ids=${encodeURIComponent(list.join(','))}`, {
+  const path = `/api/playlist/tracks?ids=${encodeURIComponent(list.join(','))}`;
+  if (artwork) return proxyJson(path + '&art=1', {timeout: 8500});
+  return proxyJson(path, {
     timeout: 20000, retries: 1, retryDelay: 800,
   });
 }
@@ -437,6 +440,13 @@ async function translate(texts, { from = 'ja' } = {}) {
   return { results: out };
 }
 
+
+// Background artwork requests use a single short attempt instead of interactive retries.
+export async function searchAlbum(query) {
+  if (neteaseDisabled()) return [];
+  const data = await proxyJson('/api/search/' + encodeURIComponent(query) + '?limit=8&art=1', {timeout: 6500});
+  return data.query === query && Array.isArray(data.results) ? data.results : [];
+}
 
 export const online = {
     neteaseSearch,

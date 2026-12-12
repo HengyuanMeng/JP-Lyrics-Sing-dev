@@ -6,7 +6,7 @@
 import { cleanLine } from './state.js';
 import { retimeLines } from './timing.js';
 import { downloadText, bus } from './util.js';
-import { buildVocab } from './vocab-core.js';
+import { collectWords } from './vocab-data.js';
 import { makeAnalysisCache, canFillMeaning } from './ai-word-core.js';
 import { detectLyricLang } from './langdetect.js';
 
@@ -14,7 +14,7 @@ import { detectLyricLang } from './langdetect.js';
 import { online } from './providers.js';
 export { proxyBase } from './providers.js';
 import { openDB, idbGet, idbPut, idbIndexAll, idbGetAll, songTx, purgeByIndex } from './storage.js';
-import { isStudy, supplyStudyMeaning } from './studies.js';
+import { isStudy } from './studies.js';
 
 const SETTINGS_KEY = 'jls-settings';
 const DEFAULT_SETTINGS = {
@@ -31,6 +31,7 @@ const DEFAULT_SETTINGS = {
   showEnIpa: true,        // 英语：音标行显示开关
   showKoRo: true,         // 韩语：罗马字行显示开关
   showZh: true,
+  albumArt: true,
   kanaScript: 'hiragana',   // 注音显示：hiragana | katakana
   playbackRate: 1.0,
   preservePitch: true,
@@ -409,6 +410,7 @@ async function songs() {
     album: s.album,
     source: s.source,
     sourceId: s.sourceId,
+    lyricSource: s.lyricSource,
     hasAudio: !!s.audio,
     audioSize: s.audio?.size || 0,
     timeline: s.timeline,
@@ -433,24 +435,30 @@ async function setOrder(ids) {
 // =============================================================== 单词本（纯客户端整理，笔记随设置云同步）
 
 /** 整理单词：songId 省略或 'all' 时覆盖全部歌曲。释义 / 收藏笔记按词面合并（跨歌曲共享）。 */
-async function vocab(songId, { includeExcluded = false } = {}) {
-  const rows = songId && songId !== 'all' ? [await idbGet('songs', songId)].filter(Boolean) : await idbGetAll('songs');
-  const order = readSettings().songOrder;
-  const pos = new Map((order || []).map((id, i) => [id, i]));
-  const target = String(songId || '');
-  const list = rows
-    .filter((s) => !target || target === 'all' || s.id === target)
-    .sort((a, b) => (pos.get(a.id) ?? 1e12) - (pos.get(b.id) ?? 1e12) || (b.updatedAt || 0) - (a.updatedAt || 0));
-  const songsIn = list.map((s) => ({
-    id: s.id,
-    title: s.title,
-    lines: (s.lines || []).map(cleanLine),
-  }));
-  const entries = buildVocab(songsIn, readSettings().vocabNotes || {}, 3, {
-    includeSaved: !target || target === 'all', includeExcluded,
-  });
-  entries.forEach(supplyStudyMeaning);
-  return { entries };
+async function vocab(songId, { includeExcluded = false, signal } = {}) {
+  const { songOrder: order, vocabNotes: notes } = readSettings();
+  const query = { songId, order, notes, includeExcluded };
+  signal?.throwIfAborted();
+  if ((songId && songId !== 'all') || typeof Worker === 'undefined') return collectWords(query);
+  let worker;
+  let cancel;
+  try {
+    worker = new Worker(new URL('./vocab-worker.js', import.meta.url), { type: 'module' });
+    return await new Promise((resolve, reject) => {
+      cancel = () => reject(signal.reason);
+      signal?.addEventListener('abort', cancel, { once: true });
+      worker.onmessage = ({data}) => data.error ? reject(new Error(data.error)) : resolve(data);
+      worker.onmessageerror = worker.onerror = reject;
+      worker.postMessage(query);
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    // 旧版 WebView 或离线无法加载 worker 时回退到同一份统计逻辑。
+    return collectWords(query);
+  } finally {
+    if (cancel) signal?.removeEventListener('abort', cancel);
+    worker?.terminate();
+  }
 }
 
 /** 保存单词笔记、收藏归属与错题状态；只更新传入字段，按词面跨歌曲共享。 */

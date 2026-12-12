@@ -1,4 +1,5 @@
-import { coverIndex, isStudy } from './studies.js';
+import { isStudy } from './studies.js';
+import { bindCover } from './covers.js';
 // 歌曲生命周期：打开 / 重新加载 / 后台分词分析并回写 / 联网补充（Marumaru 注音、网易云 yrc / PetitLyrics 逐字时间轴、机器翻译）
 import { $, toast, bus, setStatus, sleep, normText } from './util.js';
 import { state } from './state.js';
@@ -104,11 +105,7 @@ function maybeAutoWordTiming(song) {
 export function updateSongHeader() {
   const s = state.song;
   const art = $('#track-art');
-  if (art) {
-    const index = coverIndex(s?.id || '');
-    art.style.setProperty('--x', index%3*50 + '%');
-    art.style.setProperty('--y', Math.floor(index/3)*50 + '%');
-  }
+  if (art) bindCover(art, s, true);
   $('#song-title').textContent = s ? s.title || '未命名歌曲' : 'JP Lyrics Sing';
   $('#song-artist').textContent = s ? [s.artist, isStudy(s.id) ? '原创练习曲' : ''].filter(Boolean).join(' · ') : '导入或搜索歌曲';
   $('#offset-input').value = String(s?.offset || 0);

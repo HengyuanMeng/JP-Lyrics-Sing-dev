@@ -80,10 +80,20 @@ option { background:var(--surface); color:var(--text) }
 .topbar svg,.tools-group svg { width:20px; height:20px }
 .topbar .account-btn { border:1px solid var(--rim); background:var(--shade); border-radius:99px; height:36px }
 .account-btn .account-label { max-width:5em }
-.layout { min-height:0; display:flex; gap:var(--gutter); padding-bottom:clamp(12px,1.6vw,24px) }
-.player-collapsed .layout { padding-bottom:0 }
-.sidebar { display:none; width:var(--sidebar-w); flex:none; flex-direction:column; padding:19px 14px 12px; overflow:hidden }
-.sidebar-open .sidebar { display:flex }
+.layout { --deck-gap:clamp(12px,1.6vw,24px); position:relative; min-height:0; display:flex; gap:var(--gutter); padding-bottom:var(--deck-gap) }
+.player-collapsed .layout { --deck-gap:0px }
+.sidebar {
+  display:flex; width:var(--sidebar-w); flex:none; flex-direction:column; padding:19px 14px 12px; overflow:hidden; z-index:5;
+  visibility:hidden; transform:translateX(calc(-100% - var(--gutter))); opacity:0; pointer-events:none;
+}
+.sidebar-motion .sidebar {
+  transition:transform .29s cubic-bezier(.22,.8,.3,1),opacity .2s ease,visibility 0s linear .29s;
+}
+.sidebar-open .sidebar { visibility:visible; transform:none; opacity:1; pointer-events:auto; transition-delay:0s }
+@media(min-width:700px) {
+  /* Move the drawer independently so the lyrics reflow once, not on every frame. */
+  body:not(.sidebar-open) .sidebar { position:absolute; inset:0 auto var(--deck-gap) 0; z-index:5 }
+}
 .sidebar-head { margin:0 6px 15px; gap:6px }
 .sidebar-title { font-size:18px; font-weight:650; flex:1 }
 #lib-count { display:inline-block; min-width:23px; text-align:center; padding:1px 6px; border-radius:99px; background:var(--lit); vertical-align:2px; color:var(--text-2) }
@@ -129,6 +139,10 @@ input::placeholder,textarea::placeholder { color:var(--muted); opacity:.9 }
   background-size:300% 300%; background-position:var(--x,0%) var(--y,0%);
   box-shadow:0 3px 10px #0a031825, inset 0 0 0 1px #ffffff24;
 }
+.cover.placeholder { background:var(--shade) url(../art/mark.svg) center / 62% no-repeat }
+.cover > img { display:block; width:100%; height:100%; object-fit:cover; border-radius:inherit; pointer-events:none }
+.cover:has(> img) { background-image:none }
+.lib-item.pl-item .cover { width:36px; border-radius:9px; margin-right:3px }
 .lib-title { font-size:15px; color:var(--text); font-weight:600 }
 .lib-meta { color:var(--text-2); font-size:12px; margin-top:3px; opacity:.85 }
 .lib-badges .badge { padding:0 5px; line-height:16px; font-size:10px }
@@ -207,7 +221,9 @@ body.focus { grid-template-rows:0 minmax(0,1fr) auto }
   .tools-group .icon-btn,.tools-group .btn { width:39px; height:40px }
   .sidebar { position:fixed; z-index:80; inset:calc(env(safe-area-inset-top,0px) + 8px) auto var(--player-safe) 8px; padding:18px 12px; background:color-mix(in srgb,var(--surface) 88%,transparent) }
   #lib-close { display:grid; width:38px; height:38px }
-  .sidebar-open .scrim { display:block; position:fixed; inset:0; z-index:75; background:#04061770 }
+  .scrim { display:block; position:fixed; inset:0; z-index:75; background:#04061770; pointer-events:none; opacity:0 }
+  .sidebar-motion .scrim { transition:opacity .23s }
+  .sidebar-open .scrim { opacity:1; pointer-events:auto }
   .sidebar-head .btn.primary { height:38px }
 }
 @media(max-width:402px) {

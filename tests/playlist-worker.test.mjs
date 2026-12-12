@@ -214,6 +214,18 @@ test('playlist/tracks：POST v3/song/detail，按请求 ids 重排、裁字段�
   } finally { m.restore(); }
 });
 
+test('曲目详情将网易云专辑图转换成 HTTPS 缩略图，并忽略非音乐域名', async () => {
+  const m = install(() => ({songs:[
+    {...bigTrack(1), al:{picUrl:'http://p2.music.126.net/art/1.jpg'}},
+    {...bigTrack(2), album:{picUrl:'https://elsewhere.example/2.jpg'}, al:null},
+  ]}));
+  try {
+    const {json} = await call('/api/playlist/tracks?ids=1,2');
+    assert.equal(json.tracks[0].cover,'https://p2.music.126.net/art/1.jpg?param=192y192');
+    assert.equal(json.tracks[1].cover,undefined);
+  } finally { m.restore(); }
+});
+
 test('playlist/tracks：单批最多 100 个 id', async () => {
   const m = install(() => ({ songs: [] }));
   try {

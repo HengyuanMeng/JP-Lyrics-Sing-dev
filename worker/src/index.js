@@ -169,7 +169,7 @@ async function handleSearch(request, url, env, ctx) {
   const cached = await cachedJson(
     ctx,
     request,
-    'search',
+    'search-art',
     { q, limit },
     SEARCH_CACHE_TTL,
     async () => {
@@ -281,12 +281,20 @@ async function handleLyric(request, url, env, ctx) {
 
 /* ---------------- 网易云公开歌单（元数据 + 全量 ID，不含音频） ---------------- */
 
-/**
- * 上游单首曲目含 privileges / 专辑大图 / 歌手详情等大量字段，1212 首约 2.8MB。
- * 裁成 5 个字段后整份歌单响应约 150KB，不会撞 Workers 的内存与响应限制。
- * duration 沿用毫秒单位，与 /api/search 保持一致。
- */
-function compactTrack(track) {
+// Only expose thumbnails from the public music CDN, never arbitrary upstream URLs.
+function albumArt(track) {
+  try {
+    const url = new URL(httpsUrl(track?.al?.picUrl || track?.album?.picUrl));
+    if (url.protocol === 'https:' && /^p\d+\.music\.126\.net$/i.test(url.host)
+        && !url.username && !url.password && url.pathname.length < 350) {
+      return { cover: url.origin + url.pathname + '?param=192y192' };
+    }
+  } catch { /* missing or malformed image */ }
+  return {};
+}
+
+// 整份歌单只保留五个字段，单独获取曲目详情时才附加封面。时长单位为毫秒。
+function compactTrack(track, withArt = false) {
   const id = Number(track?.id);
   if (!Number.isFinite(id) || id <= 0) return null;
   const artists = Array.isArray(track?.artists)
@@ -300,6 +308,7 @@ function compactTrack(track) {
     artist,
     album: cleanText(track?.album?.name || track?.al?.name || ''),
     duration: Number(track?.duration || track?.dt || 0) || 0,
+    ...(withArt ? albumArt(track) : {}),
   };
 }
 
@@ -309,7 +318,7 @@ function compactPlaylist(raw, id) {
     .map((t) => String(t?.id ?? t ?? ''))
     .filter((v) => /^\d{1,20}$/.test(v));
   const detailed = (Array.isArray(raw?.tracks) ? raw.tracks : [])
-    .map(compactTrack)
+    .map(track => compactTrack(track))
     .filter(Boolean);
   // v6 会给全量 trackIds（实测 1212 首），v3 只有前 1000 首的 id
   const ids = (trackIds.length ? trackIds : detailed.map((t) => t.id)).slice(0, PLAYLIST_MAX_IDS);
@@ -454,7 +463,7 @@ async function handlePlaylistTracks(request, url, env, ctx) {
   const cached = await cachedJson(
     ctx,
     request,
-    'playlist-tracks',
+    'playlist-tracks-art',
     { ids: ids.join(',') },
     PLAYLIST_CACHE_TTL,
     async () => {
@@ -469,7 +478,7 @@ async function handlePlaylistTracks(request, url, env, ctx) {
       }
       const data = await readJson(response, '网易云曲目详情返回了非 JSON 内容');
       const songs = Array.isArray(data?.songs) ? data.songs : [];
-      const byId = new Map(songs.map(compactTrack).filter(Boolean).map((t) => [t.id, t]));
+      const byId = new Map(songs.map(song => compactTrack(song, true)).filter(Boolean).map((t) => [t.id, t]));
       // 上游返回顺序不保证与请求一致，按调用方给的 ids 重排，歌单顺序才不会乱
       const tracks = ids.map((id) => byId.get(id)).filter(Boolean);
       return { source: 'netease', count: tracks.length, tracks };
@@ -768,6 +777,7 @@ async function searchNetease(query, limit) {
             .join(' / '),
           album: cleanText(song?.album?.name || song?.al?.name || ''),
           duration: Number(song?.duration || song?.dt || 0) || 0,
+          ...albumArt(song),
         }))
         .filter((song) => Number.isFinite(song.id) && song.id > 0);
       // 网易云对部分出口 IP 偶发返回与关键词完全无关的错乱结果

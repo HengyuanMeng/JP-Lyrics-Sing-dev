@@ -9,7 +9,8 @@ import { cloudAudioReady, cacheSongAudio, cacheAllAudio, removeSongAudioCache } 
 import { getActivePlaylist, sortedPlaylistTracks } from './playlist-core.js';
 import { openSongPlaylistPicker, setPlaylistSort, reorderPlaylist, removeTrackFromPlaylist, removePlaylistDuplicates } from './playlists.js';
 import { ensureTokenizer } from './analyzer.js';
-import { coverIndex, isStudy } from './studies.js';
+import { isStudy } from './studies.js';
+import { bindCover, resetCoverList } from './covers.js';
 import { toHiragana } from './kana.js';
 
 const SOURCE_LABEL = { studio:'本机示例', local: '本地', netease: '网易云', lrclib: 'LRCLIB', marumaru: 'Marumaru' };
@@ -43,14 +44,23 @@ function pulseCount(el) {
 }
 
 let libraryRequest = 0;
-export async function refreshLibrary() {
-  const request = ++libraryRequest;
+let latestLibraryLoad;
+export function refreshLibrary() {
+  // 启动时云端状态可能触发第二次刷新，打开上次歌曲前要等实际生效的请求。
+  latestLibraryLoad = loadLibrary(++libraryRequest);
+  return latestLibraryLoad;
+}
+
+async function loadLibrary(request) {
   try {
     const rows = await api.songs();
-    if (request !== libraryRequest) return;
+    if (request !== libraryRequest) return latestLibraryLoad;
+    const localAudio = cloudAudioReady() ? await api.audioIndex() : null;
+    if (request !== libraryRequest) return latestLibraryLoad;
     state.songs = rows;
-    if (cloudAudioReady()) cacheIdx = new Map((await api.audioIndex()).map((r) => [r.songId, r]));
+    if (localAudio) cacheIdx = new Map(localAudio.map((r) => [r.songId, r]));
   } catch (e) {
+    if (request !== libraryRequest) return latestLibraryLoad;
     toast('曲库加载失败：' + e.message, { error: true });
     state.songs = [];
   }
@@ -71,6 +81,12 @@ function songBadges(s) {
 const PLAYLIST_STATUS = {
   pending: '待导入', imported: '已导入', failed: '导入失败 · 点击重试', 'no-lyric': '无歌词',
 };
+
+function prependCover(item, song) {
+  const art = h('span', {class:'cover', 'aria-hidden':'true'});
+  bindCover(art, song);
+  item.prepend(art);
+}
 
 /** 选中歌单时，按歌单原始顺序渲染（未导入项显示占位，点击可单首补导）。 */
 function renderPlaylistItems(list, playlist, q, lang) {
@@ -108,6 +124,7 @@ function renderPlaylistItems(list, playlist, q, lang) {
                <div class="lib-badges">${badges.join('')}</div>
              </div>`,
     });
+    prependCover(item, linked || {...t, source:'netease', sourceId:t.id});
     if ((!playlist.sortMode || playlist.sortMode === 'manual') && !q && !lang) {
       const handle = h('span', { class: 'drag-handle', title: '拖动调整歌单顺序', 'aria-label': '拖动调整歌单顺序', text: '⠿' });
       handle.addEventListener('pointerdown', (e) => startDrag(e, item));
@@ -163,6 +180,7 @@ function renderPlaylistItems(list, playlist, q, lang) {
 
 function renderLibrary() {
   if (drag) return; // 拖动中不重建列表
+  resetCoverList();
   const q = $('#lib-filter').value.trim().toLowerCase();
   const lang = $('#lib-lang')?.value || '';
   const list = $('#lib-list');
@@ -199,7 +217,6 @@ function renderLibrary() {
   }
   list.replaceChildren(...items.map(s => {
     const badges = isStudy(s.id) && !s.editedCount ? [] : songBadges(s);
-    const index = coverIndex(s.id);
     const description = [s.artist, SOURCE_LABEL[s.source] || s.source, s.lineCount + ' 行'].filter(Boolean).join(' · ');
     // div 而非 button：HTML 不允许 button 嵌套 button（删除按钮）
     const item = h('div', {
@@ -207,14 +224,14 @@ function renderLibrary() {
       tabindex: '0',
       class: `lib-item${state.song?.id === s.id ? ' current' : ''}`,
       dataset: { id: s.id },
-      html: `<span class="cover" aria-hidden="true" style="--x:${index%3*50}%;--y:${Math.floor(index/3)*50}%"></span>
-             <div class="lib-info">
+      html: `<div class="lib-info">
                <div class="lib-title">${escapeHTML(s.title || '未命名')}</div>
                <div class="lib-meta" title="${escapeHTML(description)}">${escapeHTML(isStudy(s.id) ? s.artist + " · " + LANG_LABEL[s.lang] + "示例" : description)}</div>
                <div class="lib-badges">${badges.join('')}</div>
              </div>
              <button class="icon-btn tiny lib-del" type="button" aria-label="从曲库删除" title="从曲库删除">×</button>`,
     });
+    prependCover(item, s);
     const more = h('button', { type:'button', class:'icon-btn lib-more', title:'整理歌曲', 'aria-label':'整理歌曲',
       html:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>' });
     more.addEventListener('click', event => {
@@ -792,6 +809,8 @@ export function initLibrary() {
   });
   $('#si-cancel').addEventListener('click', () => $('#dlg-info').close());
   bus.on('song:opened', refreshLibrary);
+  bus.on('covers:changed', () => { updateSongHeader(); renderLibrary(); });
+  window.addEventListener('online', () => { updateSongHeader(); renderLibrary(); });
   // 其它设备可能改了曲库（新增 / 排序）：回到本页面时刷新
   let lastRefresh = Date.now();
   const maybeRefresh = () => {

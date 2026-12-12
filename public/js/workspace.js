@@ -2,24 +2,38 @@ import { $, $$, bus, hideAllPopovers, toast } from './util.js';
 import { state } from './state.js';
 import { centerLine, stopLinePreview, pause, tapSync, finishTapSync } from './player.js';
 import { openPractice } from './practice.js';
-import { openVocab } from './vocab.js';
+import { openVocab, closeVocab } from './vocab.js';
 import { stopSpeech } from './tts.js';
 import { setEditing } from './editor.js';
 import { selection } from './selection.js';
+import { motionEnabled, prefersReducedMotion } from './motion.js';
 
 const wideQuery = '(min-width: 700px)';
 let pinned = true;
 let folded = false;
 let practiceOverride = false;
+let mainSlide;
 
 export function onSmallDisplay() {
   return !window.matchMedia(wideQuery).matches;
 }
 
 export function toggleSidebar(force, { remember = true } = {}) {
-  const open = force ?? !document.body.classList.contains('sidebar-open');
+  const wasOpen = document.body.classList.contains('sidebar-open');
+  const open = force ?? !wasOpen;
+  const animate = remember && motionEnabled({ setting: state.settings.motion, reduce: prefersReducedMotion() });
+  document.body.classList.toggle('sidebar-motion', animate);
   if (remember && !onSmallDisplay()) pinned = open;
   document.body.classList.toggle('sidebar-open', open);
+  $('#library').inert = !open;
+  mainSlide?.cancel();
+  if (animate && open !== wasOpen && !onSmallDisplay()) {
+    const shift = $('#library').offsetWidth / 2 * (open ? -1 : 1);
+    mainSlide = $('.main').animate([
+      { transform: 'translateX(' + shift + 'px)', opacity: .68 },
+      { transform: 'none', opacity: 1 },
+    ], {duration:290, easing:'cubic-bezier(.22,.8,.3,1)'});
+  }
   $('#btn-sidebar').setAttribute('aria-expanded', String(open));
   const modal = open && onSmallDisplay();
   for (const el of $$('.main,.topbar,.player,.player-expand')) el.inert = modal;
@@ -48,6 +62,7 @@ export function setAppMode(mode) {
     stopLinePreview();
     practiceOverride = false;
   }
+  if (state.appMode === 'vocab' && mode !== 'vocab') closeVocab();
   state.appMode = mode;
   document.body.dataset.app = mode;
   for (const button of $$('button[data-app]')) {

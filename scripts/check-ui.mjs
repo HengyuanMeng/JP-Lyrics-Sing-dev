@@ -356,6 +356,57 @@ try {
   await dismissPicker('.imp-kind');
   console.log('✓ 歌单排序和动态生成的导入类型下拉框');
   assert.deepEqual(errors,[]);
+  await page.close();
+
+  // Separate local profile: no remote requests or modifications to a real library.
+  const phone = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  phone.setDefaultTimeout(8000);
+  phone.on('pageerror', e=>errors.push(e.message));
+  await phone.route('**/*', route=>route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
+  await phone.goto(origin);
+  await phone.waitForSelector('.line.active');
+  for (const width of [390,840]) {
+    await phone.setViewportSize({width,height:844});
+    await phone.waitForFunction(()=>document.body.classList.contains('sidebar-open')===(innerWidth>=700));
+    for (let i=0;i<2;i++) {
+      const animated = await phone.evaluate(async()=>{
+        const side = document.querySelector('#library');
+        const button = side.inert || innerWidth>=700 ? '#btn-sidebar' : '#lib-close';
+        document.querySelector(button).click();
+        const slide = side.getAnimations().find(a=>a.transitionProperty==='transform');
+        if (!slide) return false;
+        await slide.finished;
+        return side.inert === (getComputedStyle(side).visibility==='hidden');
+      });
+      assert.ok(animated,'曲库在内外屏均应有展开和收起动画');
+    }
+  }
+  await phone.setViewportSize({width:390,height:844});
+  await phone.evaluate(async()=>{
+    const {api} = await import('/js/api.js');
+    const notes = {};
+    for (let i=0;i<3000;i++) notes['単語'+i] = {kana:'たんご',starred:true};
+    await api.saveSettings({vocabNotes:notes});
+  });
+  await phone.tap('.app-tabs [data-app=vocab]');
+  await phone.waitForSelector('.vb-row');
+  const worker = phone.waitForEvent('worker', w=>w.url().endsWith('/vocab-worker.js'));
+  await phone.selectOption('#vb-scope','starred');
+  await worker;
+  await phone.waitForFunction(()=>document.querySelector('#vb-count').textContent.startsWith('3000 '));
+  assert.ok(await phone.locator('.vb-row').count()<=36);
+  await phone.evaluate(()=>{const view=document.querySelector('#vocab'); view.scrollTop=view.scrollHeight;});
+  const last = phone.locator('[data-t="単語2999"] input.vb-mean');
+  await last.fill('末尾测试');
+  await phone.evaluate(()=>document.querySelector('#vocab').scrollTop=0);
+  await phone.fill('#vb-filter','単語2999');
+  await phone.waitForFunction(()=>document.querySelector('#vb-count').textContent.startsWith('1 '));
+  assert.equal(await last.inputValue(),'末尾测试');
+  await phone.waitForFunction(()=>JSON.parse(localStorage.getItem('jls-settings')).vocabNotes['単語2999'].meaning==='末尾测试');
+  await phone.tap('.app-tabs [data-app=lyrics]');
+  assert.equal(await phone.locator('.vb-row').count(),0);
+  assert.deepEqual(errors,[]);
+  console.log('✓ 内外屏曲库动画、三千个收藏词的后台统计、滚动、搜索及编辑保存');
 } finally {
   await browser?.close();
   server.close();

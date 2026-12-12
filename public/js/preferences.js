@@ -69,6 +69,7 @@ export function initSettingsUI(onRender) {
       const patch = { [key]: val };
       if (key === 'romajiOnKana' && val) patch.showFurigana = true;
       patchSettings(patch, { rerender: RERENDER.has(key) });
+      if (key === 'albumArt') bus.emit('covers:changed');
       if (key === 'preservePitch') $('#audio').preservesPitch = val;
       if (key === 'songLang') {
         bus.emit('lang:changed', { lang: val });

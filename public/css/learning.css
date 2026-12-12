@@ -144,7 +144,12 @@ body:not([data-app=lyrics]) :is(.selbar,.tapbar,.word-toolbar) { display:none }
 .vb-toolbar,.pr-toolbar { padding:12px; border-radius:var(--menu-radius); background:var(--panel); border:1px solid var(--rim); backdrop-filter:blur(20px) }
 .vb-toolbar,.vb-meta,.vb-list { max-width:1440px }
 .vb-meta { padding:0 6px }
-.vb-list { gap:14px; grid-template-columns:repeat(auto-fill,minmax(min(294px,100%),1fr)) }
+.vb-list,.vb-page { gap:14px; grid-template-columns:repeat(auto-fill,minmax(min(294px,100%),1fr)) }
+.vb-page { grid-column:1/-1; display:grid; min-width:0 }
+.vb-page:empty { height:calc(12 * 256px) }
+@container (min-width:608px) { .vb-page:empty { height:calc(6 * 256px) } }
+@container (min-width:916px) { .vb-page:empty { height:calc(4 * 256px) } }
+@container (min-width:1224px) { .vb-page:empty { height:calc(3 * 256px) } }
 .vb-row { min-width:0; padding:16px; border-radius:var(--menu-radius); background:color-mix(in srgb,var(--surface) 82%,transparent); gap:10px; overflow-wrap:anywhere; grid-template-columns:minmax(0,1fr) }
 .vb-word { font-size:26px; font-weight:600 }
 .vb-ex { line-height:1.9; padding:8px 12px; border-radius:var(--control-radius) }
@@ -210,7 +215,7 @@ body:not([data-app=lyrics]) :is(.selbar,.tapbar,.word-toolbar) { display:none }
 .vb-head .tool,.vb-head .vb-star,.vb-mean-row .tool { min-height:36px; min-width:36px }
 .vb-mean-row .input { border-radius:10px; padding:7px 9px }
 .vb-meta .muted { color:var(--text-2) }
-.vb-row { background:color-mix(in srgb,var(--surface) 76%,transparent); backdrop-filter:blur(14px); box-shadow:inset 0 1px 0 #ffffff12 }
+.vb-row { background:color-mix(in srgb,var(--surface) 86%,transparent); box-shadow:inset 0 1px 0 #ffffff12 }
 .vb-ex { background:var(--shade) }
 #pr-status { text-align:center; color:var(--text-2); font-size:12px; padding-inline:44px }
 #pr-card .pr-say { width:40px; height:40px; display:grid; place-items:center; padding:0 }

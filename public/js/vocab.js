@@ -7,7 +7,8 @@ import { state } from './state.js';
 import { api } from './api.js';
 import { toHiragana, toKatakana } from './kana.js';
 import { wordFuriganaHTML, hiraReadHTML, kataReadText } from './word-card.js';
-import { baseFormOf, ensureTokenizer } from './analyzer.js';
+import { baseFormOf, ensureTokenizer, isReady } from './analyzer.js';
+import { mountWordRows, releaseWordRows } from './vocab-window.js';
 import { speak } from './tts.js';
 import { highlightForm, jumpToLine } from './line-jump.js';
 import { loadConfig, openAiSettings } from './ai.js';
@@ -17,6 +18,26 @@ import { filterVocabScope } from './vocab-core.js';
 import { syncVocabScopes, openWordCollections, openNewCollection } from './vocab-lists.js';
 
 const AI_CONCURRENCY = 3;
+const baseForms = new Map();
+const kanaSort = new Intl.Collator('ja');
+
+function supplyBase(e) {
+  if (!isReady() || e.base) return;
+  if (!baseForms.has(e.t)) {
+    if (baseForms.size >= 20000) baseForms.delete(baseForms.keys().next().value);
+    baseForms.set(e.t, baseFormOf(e.t));
+  }
+  const b = baseForms.get(e.t);
+  if (b) Object.assign(e, b);
+}
+
+export function closeVocab() {
+  vs.loadId++;
+  vs.controller?.abort();
+  vs.loading = false;
+  releaseWordRows();
+  $('#vb-list').replaceChildren();
+}
 
 const vs = {
   entries: [],
@@ -35,18 +56,23 @@ function scopeSongId() {
 export async function openVocab() {
   if (vs.scope === 'song' && !state.song) vs.scope = 'all';
   await syncVocabScopes();
+  if (state.appMode !== 'vocab') return;
   $('#vb-scope').value = vs.scope;
   await loadVocab();
 }
 
 async function loadVocab() {
   const loadId = ++vs.loadId;
+  vs.controller?.abort();
+  vs.controller = new AbortController();
+  const { signal } = vs.controller;
+  releaseWordRows();
   const sid = scopeSongId();
-  if (!sid) { renderVocab(); return; }
+  if (!sid) { vs.loading = false; renderVocab(); return; }
   vs.loading = true;
   $('#vb-list').replaceChildren(h('div', { class: 'muted pad', text: '正在整理单词…' }));
   try {
-    const res = await api.vocab(sid, { includeExcluded: vs.scope === 'excluded' });
+    const res = await api.vocab(sid, { includeExcluded: vs.scope === 'excluded', signal });
     if (loadId !== vs.loadId) return;
     vs.entries = res.entries || [];
   } catch (e) {
@@ -57,17 +83,23 @@ async function loadVocab() {
   }
   vs.loading = false;
   renderVocab(); // 先显示已有词条，词典下载不会挡住列表
-  // 原形（辞书形）由浏览器端分词器补充
+  // 首屏优先。没有进入视口的词也分批补原形，供搜索、翻译与导出使用。
   try {
     await ensureTokenizer();
     if (loadId !== vs.loadId) return;
+    for (const row of $('#vb-list').querySelectorAll('.vb-row')) row.refreshBase?.();
+    let start = performance.now();
     for (const e of vs.entries) {
-      const b = baseFormOf(e.t);
-      if (b) { e.base = b.base; e.baseKana = b.baseKana; }
+      supplyBase(e);
+      if (performance.now() - start >= 5) {
+        await new Promise(resolve => setTimeout(resolve, 8));
+        if (signal.aborted) return;
+        start = performance.now();
+      }
     }
   } catch {}
   if (loadId !== vs.loadId) return;
-  if (!$('#vb-list').contains(document.activeElement)) renderVocab();
+  if ($('#vb-filter').value && !$('#vb-list').contains(document.activeElement)) renderVocab();
   // 当前歌曲第一次打开单词本：自动补全缺失的释义
   if (vs.scope === 'song' && sid && !vs.autoTried.has(sid)) {
     vs.autoTried.add(sid);
@@ -87,11 +119,16 @@ function filtered() {
   const sort = $('#vb-sort').value;
   const arr = [...list];
   if (sort === 'count') arr.sort((a, b) => b.count - a.count);
-  else if (sort === 'kana') arr.sort((a, b) => toHiragana(a.k || a.t).localeCompare(toHiragana(b.k || b.t), 'ja'));
+  else if (sort === 'kana') {
+    const keys = new Map(arr.map(e => [e, toHiragana(e.k || e.t)]));
+    arr.sort((a, b) => kanaSort.compare(keys.get(a), keys.get(b)));
+  }
   return arr;
 }
 
 function renderVocab() {
+  if (state.appMode !== 'vocab' || vs.loading) return;
+  releaseWordRows();
   syncAiFillButton();
   const box = $('#vb-list');
   if (vs.scope === 'song' && !state.song) {
@@ -111,10 +148,11 @@ function renderVocab() {
       : vs.entries.length ? '没有匹配的单词' : '这首歌还没有可整理的单词（歌词分析完成后会自动出现）' }));
     return;
   }
-  box.replaceChildren(...list.map(entryRow));
+  mountWordRows(box, list, entryRow);
 }
 
 function entryRow(e) {
+  supplyBase(e);
   const script = state.settings.kanaScript || 'hiragana';
   const row = h('div', { class: 'vb-row', dataset: { t: e.t } });
   const chooseCollection = () => openWordCollections(e).catch(err => toast(err.message, { error: true }));
@@ -204,6 +242,19 @@ function entryRow(e) {
     songs,
   ];
   row.append(...parts.filter(Boolean));
+  if (!isReady()) {
+    row.refreshBase = () => {
+      if (e.base) return;
+      supplyBase(e);
+      if (!e.base) return;
+      let extra = row.querySelector('.vb-extra');
+      if (!extra) {
+        extra = h('div', {class:'vb-extra muted small', lang:'ja'});
+        row.querySelector('.vb-read').after(extra);
+      }
+      extra.prepend(h('span', {text: `原形：${e.base}（${toHiragana(e.baseKana || '')}）`}));
+    };
+  }
   return row;
 }
 
@@ -392,8 +443,9 @@ export function initVocab() {
   });
 
   $('#vb-scope').addEventListener('change', (e) => { vs.scope = e.target.value; loadVocab(); });
-  $('#vb-filter').addEventListener('input', debounce(renderVocab, 150));
-  $('#vb-sort').addEventListener('change', renderVocab);
+  const showFirst = () => { $('#vocab').scrollTop = 0; renderVocab(); };
+  $('#vb-filter').addEventListener('input', debounce(showFirst, 120));
+  $('#vb-sort').addEventListener('change', showFirst);
   $('#vb-refresh').addEventListener('click', loadVocab);
   $('#vb-new-list').addEventListener('click', openNewCollection);
   $('#vb-translate').addEventListener('click', () => translateMissing());
