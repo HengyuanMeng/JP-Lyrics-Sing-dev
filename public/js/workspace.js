@@ -120,7 +120,8 @@ export function initWorkspace() {
   const wide = matchMedia(wideQuery);
   const adapt = () => {
     toggleSidebar(wide.matches && pinned, { remember:false });
-    hideAllPopovers();
+    // 设置按钮在两种布局里都可见，面板会随 resize 重新定位。
+    hideAllPopovers($('#settings'));
     setOptions(false);
   };
   wide.addEventListener('change', adapt);

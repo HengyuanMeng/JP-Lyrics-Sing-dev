@@ -42,6 +42,7 @@ export function syncSettingsUI() {
     el.classList.toggle('active', active);
     el.setAttribute('aria-pressed', String(active));
   }
+  bus.emit('settings:rendered');
 }
 
 let syncSelection;
@@ -50,7 +51,11 @@ export function initSettingsUI(onRender) {
   for (const el of $$('.fs-row input[type=range]')) {
     const out = document.createElement('output');
     el.after(out);
-    el.oninput = () => { out.textContent = Math.round(el.value * 100) + '%'; };
+    el.oninput = () => {
+      out.textContent = Math.round(el.valueAsNumber * 100) + '%';
+      const progress = (el.valueAsNumber - Number(el.min)) / (Number(el.max) - Number(el.min));
+      el.style.setProperty('--range-progress', `${progress * 100}%`);
+    };
   }
   const RERENDER = new Set(['layout', 'kanaScript', 'longLineChars', 'songLang', 'romajiOnKana']);
   $$('#settings [data-set]').forEach(el => {
@@ -61,7 +66,9 @@ export function initSettingsUI(onRender) {
       else if (el.type === 'radio') { if (!el.checked) return; val = el.value; }
       else if (el.type === 'range' || el.type === 'number') val = Number(el.value);
       else val = el.value;
-      patchSettings({ [key]: val }, { rerender: RERENDER.has(key) });
+      const patch = { [key]: val };
+      if (key === 'romajiOnKana' && val) patch.showFurigana = true;
+      patchSettings(patch, { rerender: RERENDER.has(key) });
       if (key === 'preservePitch') $('#audio').preservesPitch = val;
       if (key === 'songLang') {
         bus.emit('lang:changed', { lang: val });

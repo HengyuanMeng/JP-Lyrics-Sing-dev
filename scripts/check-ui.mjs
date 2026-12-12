@@ -35,15 +35,18 @@ try {
   await page.waitForSelector('.line.active');
   assert.equal(await page.locator('.lib-item').count(),6);
   await page.waitForFunction(()=>document.querySelector('#audio').readyState>=2);
-  async function checkFrame() {
+  async function checkTabs() {
     await page.waitForFunction(() => {
       const groups = [...document.querySelectorAll('.lt-seg')].filter(g=>g.offsetWidth);
       return groups.length>=2 && groups.every(g=>{
         const pill = g.querySelector('.lt-ind').getBoundingClientRect();
-        const current = g.querySelector('button.active')?.getBoundingClientRect();
+        const current = g.querySelector('button.active,label:has(input:checked)')?.getBoundingClientRect();
         return current && ['top','bottom','left','right'].every(k=>Math.abs(pill[k]-current[k])<=1);
       });
     });
+  }
+  async function checkFrame() {
+    await checkTabs();
     const {radius,gap} = await page.evaluate(()=>{
       const box = document.querySelector('#lyrics');
       const line = box.querySelector('.line.active');
@@ -87,6 +90,51 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('select:open',{state:'hidden'});
   }
+  async function checkSettings() {
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await click('#btn-settings');
+    await checkTabs();
+    const option = (key,value) => '#settings label:has([data-set="'+key+'"]'+(value?'[value="'+value+'"]':'')+')';
+    const set = (key,value) => click(option(key,value));
+    const moving = await page.locator(option('wordStyle','box')).evaluate(label=>{
+      label.click();
+      return label.parentNode.querySelector('.lt-ind').getAnimations().map(a=>a.transitionProperty);
+    });
+    assert.ok(moving.includes('left') && moving.includes('right'));
+    await checkTabs();
+    const readings = page.locator('.line.active .jp rt');
+    assert.match((await readings.allTextContents()).join(''),/[ぁ-ゖ]/);
+    const checkBounds = async () => {
+      const inside = await readings.evaluateAll(all=>all.length && all.every(rt=>{
+        const box = rt.closest('.w').getBoundingClientRect();
+        const text = rt.getBoundingClientRect();
+        return text.height>0 && text.top>=box.top+1 && text.left>=box.left && text.right<=box.right && text.bottom<=box.bottom;
+      }));
+      assert.ok(inside,'注音应完整落在单词框内');
+    };
+    await checkBounds();
+    await set('showFurigana');
+    await set('romajiOnKana');
+    assert.ok((await readings.allTextContents()).every(t=>/^[a-z'-]+$/.test(t)));
+    await checkBounds();
+    await set('layout','inline');
+    await set('wordStyle','tint');
+    await page.locator('#settings [data-set=fontKa]').fill('1.8');
+    await checkTabs();
+    await checkBounds();
+    await check(840,800);
+    await checkTabs();
+    assert.ok(await page.isVisible('#settings:not(.pop-anim)'));
+    await set('romajiOnKana');
+    await checkBounds();
+    await page.locator('#settings [data-set=fontKa]').fill('1');
+    await set('layout','stack');
+    await set('wordStyle','none');
+    await click('#btn-settings');
+    await page.emulateMedia({reducedMotion:'reduce'});
+  }
+  await checkSettings();
+  console.log('✓ 设置选中块滑动、罗马音切换、边框与底色内的注音');
   await check(1280,862);
   await click('[data-view=read]');
   await checkFilter();
@@ -169,8 +217,23 @@ try {
   await page.waitForSelector('#pr-card');
   console.log('✓ 语种、倍速、编辑、单词本与练习下拉框，触摸选择、方向键和 Esc');
   assert.ok(!await page.isVisible('.player'));
-  await click('#pr-card');
   await check(390,844);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const stable = await page.locator('#pr-card').evaluate(async card=>{
+    const view = document.querySelector('#practice');
+    const width = view.clientWidth;
+    const height = view.scrollHeight;
+    card.click();
+    const flip = card.querySelector('.pr-inner').getAnimations().find(a=>a.transitionProperty==='transform');
+    if (!flip) return false;
+    while (flip.playState==='running') {
+      await new Promise(requestAnimationFrame);
+      if (view.clientWidth!==width || view.scrollHeight!==height) return false;
+    }
+    return card.classList.contains('flipped');
+  });
+  assert.ok(stable,'翻转时不应撑大练习页或引入滚动条');
+  await page.emulateMedia({reducedMotion:'reduce'});
   await check(840,805);
   await click('#pr-next');
   await click('.app-tabs [data-app=lyrics]');

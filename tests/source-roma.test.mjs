@@ -28,7 +28,7 @@ test('来源罗马音优先于自动生成，手动读音和标记优先于来�
   assert.match(romajiHTML({ ...line, roma: '<unsafe>' }), /&lt;unsafe&gt;/);
 });
 
-test('逐词布局有来源罗马音时不混入自动读音', () => {
+test('逐词布局保留来源罗马音行，同时允许汉字上方显示罗马音', () => {
   state.settings = { songLang: 'ja', layout: 'inline', romajiOnKana: true };
   const elements = {
     '.jp': {},
@@ -41,7 +41,8 @@ test('逐词布局有来源罗马音时不混入自动读音', () => {
   };
   renderLineContent(line);
   assert.match(elements['.ro'].innerHTML, />yu me</);
-  assert.doesNotMatch(elements['.jp'].innerHTML, /class="w-ro"|>yume</);
+  assert.doesNotMatch(elements['.jp'].innerHTML, /class="w-ro"/);
+  assert.match(elements['.jp'].innerHTML, /夢<rt>yume<\/rt>/);
 });
 
 test('补取罗马音使用当前绑定来源，保存失败不标记完成且可重试', async () => {

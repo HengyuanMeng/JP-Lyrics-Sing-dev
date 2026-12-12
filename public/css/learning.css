@@ -69,8 +69,66 @@ body:not([data-app=lyrics]) :is(.selbar,.tapbar,.word-toolbar) { display:none }
 .set-label { font-size:14px }
 .set-group .seg { flex-wrap:wrap; border-radius:calc(var(--control-radius) + 4px); padding:4px }
 .set-group .seg label { flex:1 }
-.set-group .seg label span { display:flex; justify-content:center; align-items:center; min-height:33px; border-radius:var(--control-radius); padding:3px 6px; white-space:normal }
-.fs-row output { min-width:38px; font-variant-numeric:tabular-nums; color:var(--accent) }
+.set-group .seg label span {
+  display:flex; justify-content:center; align-items:center; min-height:33px;
+  border-radius:var(--control-radius); padding:3px 6px; white-space:normal;
+  transition:color .18s,background .18s,transform .18s;
+}
+#settings .seg label:hover span { color:var(--accent) }
+#settings .seg label:active span { transform:scale(.96) }
+.romaji-annotation #settings .kana-script { display:none }
+#settings .chips { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px }
+#settings .chips label:has([data-set=romajiOnKana]) { grid-column:1 / -1 }
+#settings .chk { width:fit-content; min-height:24px }
+#settings .chk:has(> :focus-visible) { color:var(--accent) }
+#settings input[type=checkbox] {
+  appearance:none; display:grid; place-items:center; margin:0 2px 0 0;
+  border:1px solid var(--border-strong); border-radius:5px; background:var(--shade);
+  transition:background .18s,border-color .18s,transform .22s cubic-bezier(.2,.75,.35,1.5);
+}
+#settings input[type=checkbox]::after {
+  content:""; width:8px; height:5px; border:solid var(--accent-ink);
+  border-width:0 0 2px 2px; opacity:0; transform:translateY(-1px) rotate(-45deg) scale(.45);
+  transition:opacity .18s,transform .22s cubic-bezier(.2,.75,.35,1.5);
+}
+#settings input[type=checkbox]:checked { background:var(--accent); border-color:var(--accent) }
+#settings input[type=checkbox]:checked::after { opacity:1; transform:translateY(-1px) rotate(-45deg) }
+#settings .chk:active input[type=checkbox] { transform:scale(.86) }
+#settings .num {
+  min-height:29px; padding-inline:7px; border-radius:8px; color:var(--text);
+  transition:background .18s,border-color .18s,box-shadow .18s;
+}
+#settings .num:focus { background:var(--shade); border-color:var(--accent); box-shadow:var(--focus-glow) }
+#settings input[type=range] {
+  appearance:none; height:28px; margin:0; cursor:pointer; background:transparent;
+  --range-fill:linear-gradient(to right,var(--accent) var(--range-progress,0%),var(--border-strong) var(--range-progress,0%));
+}
+#settings input[type=range]::-webkit-slider-runnable-track {
+  height:5px; border-radius:99px; background:var(--range-fill);
+}
+#settings input[type=range]::-moz-range-track {
+  height:5px; border-radius:99px; background:var(--range-fill);
+}
+#settings input[type=range]::-webkit-slider-thumb {
+  appearance:none; width:15px; height:15px; margin-top:-5px;
+  border:0; border-radius:50%; background:var(--accent);
+  transition:transform .18s,box-shadow .18s;
+}
+#settings input[type=range]::-moz-range-thumb {
+  width:15px; height:15px; border:0; border-radius:50%; background:var(--accent);
+  transition:transform .18s,box-shadow .18s;
+}
+#settings input[type=range]:is(:active,:focus-visible)::-webkit-slider-thumb {
+  transform:scale(1.16); box-shadow:0 0 0 4px var(--lit);
+}
+#settings input[type=range]:is(:active,:focus-visible)::-moz-range-thumb {
+  transform:scale(1.16); box-shadow:0 0 0 4px var(--lit);
+}
+@media (forced-colors:active) {
+  #settings input:is([type=checkbox],[type=range]) { appearance:auto }
+}
+.fs-row output { min-width:38px; font-variant-numeric:tabular-nums; color:var(--accent); transition:transform .18s,color .18s }
+.fs-row input:is(:active,:focus-visible) + output { transform:scale(1.12); color:var(--text) }
 .menu > button { min-height:40px; border-radius:var(--control-radius); padding:8px 14px }
 .popover.menu { padding:8px; gap:1px }
 .dlg { max-height:calc(100dvh - 30px) }

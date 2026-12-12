@@ -5,7 +5,7 @@
 /* Leaf Tabs. The indicator shares its bounds with the active button. */
 .lt-seg { isolation:isolate; overflow:hidden }
 .lt-seg:not(.app-tabs) { position:relative }
-.lt-seg > button { position:relative; z-index:1; transition:color .2s }
+.lt-seg > button,.lt-seg > label { position:relative; z-index:1; transition:color .2s }
 .lt-seg > button:focus-visible { outline-offset:-2px }
 .lt-seg > button.active { background:transparent; border-color:transparent; box-shadow:none }
 .lt-seg > .lt-ind {
@@ -14,6 +14,8 @@
 }
 :is(.seg,.pl-tabs,.sr-tabs).lt-seg > .lt-ind { border-radius:var(--control-radius); background:var(--surface) }
 :is(.seg,.pl-tabs,.sr-tabs).lt-seg > button.active { background:none; box-shadow:none }
+.seg.lt-seg > label input:checked + span { background:none; box-shadow:none }
+#settings .seg.lt-seg > .lt-ind { background:var(--lit); border-color:var(--border-strong) }
 .seg.lt-seg { background:var(--shade); padding:4px; border-radius:calc(var(--control-radius) + 4px) }
 @media (forced-colors:active) { .lt-seg > .lt-ind { border-color:Highlight } }
 

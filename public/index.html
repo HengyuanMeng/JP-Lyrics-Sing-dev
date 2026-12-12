@@ -101,15 +101,15 @@
   <div class="set-group">
     <div class="set-label">显示</div>
     <div class="chips">
-      <label class="chk" data-lang="ja"><input type="checkbox" data-set="showFurigana" /> 假名注音</label>
-      <label class="chk" data-lang="ja"><input type="checkbox" data-set="showRomaji" /> 罗马音</label>
-      <label class="chk" data-lang="ja"><input type="checkbox" data-set="romajiOnKana" /> 罗马音注在假名上方（每个假名对应自己的罗马音）</label>
+      <label class="chk" data-lang="ja"><input type="checkbox" data-set="showFurigana" /> 注音</label>
+      <label class="chk" data-lang="ja"><input type="checkbox" data-set="showRomaji" /> 罗马音行</label>
+      <label class="chk" data-lang="ja"><input type="checkbox" data-set="romajiOnKana" /> 用罗马音标注汉字和假名</label>
       <label class="chk" data-lang="en"><input type="checkbox" data-set="showEnIpa" /> 音标</label>
       <label class="chk" data-lang="ko"><input type="checkbox" data-set="showKoRo" /> 罗马字</label>
       <label class="chk"><input type="checkbox" data-set="showZh" /> 中文</label>
-            <label class="chk" title="关闭后卡片翻面、提示条、按钮反馈等动效都改为瞬时切换"><input type="checkbox" data-set="motion" /> 界面动效</label>
+      <label class="chk" title="关闭后卡片翻面、提示条、按钮反馈等动效都改为瞬时切换"><input type="checkbox" data-set="motion" /> 界面动效</label>
     </div>
-    <div class="seg small" data-lang="ja">
+    <div class="seg small kana-script" data-lang="ja">
       <label><input type="radio" name="script" value="hiragana" data-set="kanaScript" /><span>注音：平假名</span></label>
       <label><input type="radio" name="script" value="katakana" data-set="kanaScript" /><span>片假名</span></label>
     </div>
@@ -117,7 +117,7 @@
   <div class="set-group">
     <div class="set-label">字号 <span class="muted small">各行可独立调整</span></div>
     <div class="fs-row"><span class="fs-name">全局</span><input aria-label="全局字号" type="range" min="0.8" max="1.6" step="0.05" data-set="fontScale" /></div>
-    <div class="fs-row" data-lang="ja"><span class="fs-name">假名注音</span><input aria-label="假名注音字号" type="range" min="0.6" max="1.8" step="0.05" data-set="fontKa" /></div>
+    <div class="fs-row" data-lang="ja"><span class="fs-name">注音</span><input aria-label="注音字号" type="range" min="0.6" max="1.8" step="0.05" data-set="fontKa" /></div>
     <div class="fs-row" data-lang="ja"><span class="fs-name">日语原文</span><input aria-label="日语原文字号" type="range" min="0.6" max="1.8" step="0.05" data-set="fontJp" /></div>
     <div class="fs-row" data-lang="ja"><span class="fs-name">罗马音</span><input aria-label="罗马音字号" type="range" min="0.6" max="1.8" step="0.05" data-set="fontRo" /></div>
     <div class="fs-row" data-lang="en"><span class="fs-name">英语原文</span><input aria-label="英语原文字号" type="range" min="0.6" max="1.8" step="0.05" data-set="fontEnJp" /></div>

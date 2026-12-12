@@ -265,6 +265,19 @@ body.lang-ko.hide-ko-ro .ro, body.lang-ko.hide-ko-ro .w-ro { display: none; }
 .w { border-radius: 6px; transition: background .12s, box-shadow .12s; }
 .jp .w:not(.w-p) { padding: 0 .1em; margin: 0 .04em; }
 body[data-word-style="none"] .jp .w:not(.w-p) { padding: 0; margin: 0; }
+/* A ruby annotation takes part in the word box's height, including its top edge. */
+body:not(.hide-furigana):is([data-word-style="box"],[data-word-style="tint"])
+  .jp .w:has(ruby):not(.ws-long-only .line:not(.long) .w) {
+  padding-block: max(4px, .22em * var(--fs-ka-cur, 1)) .08em;
+  padding-inline: max(3px, .16em);
+}
+body:not(.layout-inline,.hide-furigana):is([data-word-style="box"],[data-word-style="tint"])
+  .jp .w:has(ruby):not(.ws-long-only .line:not(.long) .w) {
+  display: inline-grid;
+  max-inline-size: 100%;
+  margin-block: .04em;
+  line-height: 1.4;
+}
 body[data-word-style="box"] .jp .w:not(.w-p) { box-shadow: inset 0 0 0 1px var(--word-border); }
 body[data-word-style="tint"] .jp .w.c0 { background: var(--t0); }
 body[data-word-style="tint"] .jp .w.c1 { background: var(--t1); }

@@ -142,11 +142,11 @@ export function jpHTML(line, { inline = false } = {}) {
     const note = w.m?.note ? ` data-note="${escapeHTML(w.m.note)}"` : '';
     const title = w.m?.note ? ` title="${escapeHTML(w.m.note)}"` : '';
     const ruby = w.p ? escapeHTML(w.t)
-      : (state.settings.romajiOnKana && !usesSourceRomaji(line)
-        ? rubyRomajiHTML(w.t, w.k, script, escapeHTML)
+      : (state.settings.romajiOnKana
+        ? rubyRomajiHTML(w.t, w.k, script, escapeHTML, { romanizeKanji: true })
         : rubyHTML(w.t, w.k, script, escapeHTML));
     if (!inline) {
-      return `<span class="${wordClasses(w, ci)}" data-wi="${i}"${note}${title}>${ruby}</span>`;
+      return `<span class="${wordClasses(w, ci)}" data-wi="${i}"${note}${title}><span class="w-jp">${ruby}</span></span>`;
     }
     const tone = w.m?.tone ? `<sup class="tone">${TONE_GLYPH[w.m.tone]}</sup>` : '';
     const rm = roMarks?.[i];
@@ -279,6 +279,7 @@ export function applyDisplayClasses() {
   b.classList.toggle('lang-en', s.songLang === 'en');
   b.classList.toggle('lang-ko', s.songLang === 'ko');
   b.classList.toggle('hide-furigana', !s.showFurigana);
+  b.classList.toggle('romaji-annotation', !!s.romajiOnKana);
   b.classList.toggle('hide-romaji', !s.showRomaji);
   b.classList.toggle('hide-en-ipa', !s.showEnIpa);
   b.classList.toggle('hide-ko-ro', !s.showKoRo);

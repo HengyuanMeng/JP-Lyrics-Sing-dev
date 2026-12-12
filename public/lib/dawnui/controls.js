@@ -15,37 +15,48 @@ const element = (tag, cls) => {
 
 // Leaf Tabs, set 04. Stretch the leading edge, then let the trailing edge catch up.
 // Measure actual label widths in both layouts. Resizing must snap, not animate.
-function leafTabs(group) {
+function leafTabs(group, selected) {
   const indicator = element('i','lt-ind');
-  const tabs = [...group.querySelectorAll(':scope > button')];
+  // Measure direct children. A caption's offset is relative to its label.
+  const tabs = [...group.querySelectorAll(':scope > button, :scope > label')];
   group.prepend(indicator);
+  group.classList.add('lt-seg');
   let previous;
   function align(animate) {
-    const tab = tabs.find(el => el.classList.contains('active'));
-    if (!tab?.offsetWidth) { previous = undefined; return; }
-    const left = tab.offsetLeft;
+    const tab = tabs.find(selected);
+    indicator.hidden = !tab?.offsetWidth;
+    if (indicator.hidden) { previous = undefined; return; }
+    const {offsetLeft:left, offsetTop:top, offsetHeight:height} = tab;
     const right = group.clientWidth - left - tab.offsetWidth;
-    const [lead,trail] = left > previous ? ['right','left'] : ['left','right'];
-    indicator.style.transition = animate && previous != null && motion()
+    if (previous && previous.left === left && previous.right === right &&
+        previous.top === top && previous.height === height) return;
+    const [lead,trail] = left > previous?.left ? ['right','left'] : ['left','right'];
+    indicator.style.transition = animate && previous && motion()
       ? lead+' .21s cubic-bezier(.5,0,.2,1), '+trail+' .33s cubic-bezier(.34,1.24,.64,1) .045s'
       : 'none';
     indicator.style.left = left+'px';
     indicator.style.right = right+'px';
-    indicator.style.top = tab.offsetTop+'px';
-    indicator.style.height = tab.offsetHeight+'px';
-    previous = left;
-    group.classList.add('lt-seg');
+    indicator.style.top = top+'px';
+    indicator.style.height = height+'px';
+    previous = {left,right,top,height};
   }
   const resize = new ResizeObserver(() => align(false));
   const active = new MutationObserver(() => align(true));
   resize.observe(group);
-  for (const button of tabs) {
-    resize.observe(button);
-    active.observe(button,{attributes:true,attributeFilter:['class']});
+  for (const tab of tabs) {
+    resize.observe(tab);
+    if (tab.tagName === 'BUTTON') active.observe(tab,{attributes:true,attributeFilter:['class']});
   }
   align(false);
+  return align;
 }
-document.querySelectorAll('.app-tabs,.views,.seg.source,.auth-tabs,.pl-tabs,.sr-tabs').forEach(leafTabs);
+document.querySelectorAll('.app-tabs,.views,.seg.source,.auth-tabs,.pl-tabs,.sr-tabs').forEach(group => {
+  leafTabs(group, button => button.classList.contains('active'));
+});
+const settingTabs = [...document.querySelectorAll('#settings .seg')].map(group =>
+  leafTabs(group, label => label.querySelector('input').checked)
+);
+bus.on('settings:rendered', () => settingTabs.forEach(align => align(true)));
 
 // Rubber Search · focus either half of the same field.
 const search = document.querySelector('.lib-filter-row');

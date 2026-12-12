@@ -27,7 +27,7 @@ const DEFAULT_SETTINGS = {
   longLineChars: 14,
   showFurigana: true,
   showRomaji: true,
-  romajiOnKana: false,    // 假名上方逐字注罗马音（日语）
+  romajiOnKana: false,    // 汉字和假名上方标注罗马音（日语）
   showEnIpa: true,        // 英语：音标行显示开关
   showKoRo: true,         // 韩语：罗马字行显示开关
   showZh: true,

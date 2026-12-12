@@ -4,6 +4,9 @@
   flex-direction: column;
   align-items: center;
   max-width: none;
+  /* Keep 3D projections and slide effects out of the scrolling area. */
+  overflow: clip;
+  overflow-clip-margin: 5px;
 }
 
 body[data-app="practice"] .practice {
@@ -40,14 +43,30 @@ body[data-app="practice"] .practice {
 }
 .pr-card[hidden] { display: none; }
 .pr-card:focus-visible {
-  box-shadow: 0 0 0 4px var(--accent-soft);
+  outline: none;
+  box-shadow: none;
+}
+.pr-card:focus-visible .pr-face {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
+/* Move the pivot back by the depth of the near edge as the card turns.
+   Browsers without typed properties still rotate inside the clipped stage. */
+@property --pr-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
 .pr-inner {
   flex: 1 1 auto;
   min-height: 0;
-  transition: transform .6s cubic-bezier(.4, 0, .2, 1);
+  --pr-angle: 0deg;
+  --pr-timing: .6s cubic-bezier(.4, 0, .2, 1);
+  translate: 0 0 calc(-50cqw * sin(var(--pr-angle)));
+  transition: transform var(--pr-timing), --pr-angle var(--pr-timing);
 }
+.pr-card.flipped .pr-inner { --pr-angle: 180deg; }
 .pr-card.no-flip .pr-inner { transition: none; }
 .pr-card.no-flip .pr-face { transition: none; }
 .pr-face {
