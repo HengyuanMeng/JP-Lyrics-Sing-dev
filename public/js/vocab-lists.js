@@ -1,4 +1,4 @@
-import { $, h, bus, toast } from './util.js';
+import { $, h, bus, toast, setPickerOptions } from './util.js';
 import { api } from './api.js';
 
 let word = null;
@@ -8,7 +8,7 @@ export async function syncVocabScopes() {
   for (const id of ['#pr-scope', '#vb-scope']) {
     const select = $(id);
     const value = select.value;
-    select.replaceChildren(
+    setPickerOptions(select,
       ...[['song', '当前歌曲'], ['all', '全部歌曲'], ['starred', '收藏的单词'], ['mistakes', '错题本'], ['studied', '学过的词'],
         ...(id === '#vb-scope' ? [['excluded', '已移除的词（恢复）']] : [])]
         .map(([value, text]) => h('option', { value, text })),

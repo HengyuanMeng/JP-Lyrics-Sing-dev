@@ -149,7 +149,16 @@ export function downloadText(filename, text, mime = 'text/plain;charset=utf-8') 
 export function isTypingTarget(el) {
   if (!el) return false;
   const tag = el.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'OPTION' || el.isContentEditable;
+}
+
+// Long voice and collection names need an ellipsis only on the closed button.
+// The browser mirrors the selected option here, including programmatic changes.
+export function setPickerOptions(select, ...options) {
+  if (typeof HTMLSelectedContentElement !== 'undefined') {
+    const button = h('button', { type:'button' }, h('selectedcontent'));
+    select.replaceChildren(button, ...options);
+  } else select.replaceChildren(...options);
 }
 
 export function normText(s) {

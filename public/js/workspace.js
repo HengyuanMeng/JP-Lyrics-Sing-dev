@@ -141,7 +141,7 @@ export function initWorkspace() {
     setEditing(false);
   });
   document.addEventListener('keydown', e => {
-    if ($('dialog[open]')) return;
+    if ($('dialog[open]') || e.target?.tagName === 'OPTION') return;
     if (onSmallDisplay() && document.body.classList.contains('sidebar-open')) {
       if (e.key === 'Escape') $('#lib-close').click();
       e.stopImmediatePropagation();

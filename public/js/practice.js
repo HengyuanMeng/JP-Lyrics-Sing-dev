@@ -1,6 +1,6 @@
 // 卡片练习：题目来自单词本，按出现频率加权抽题（quiz-core.js）。
 // 正面 = 汉字 + 假名注音；背面 = 读音 / 释义 / 出处歌词，可播放原句；AI 讲解按需请求并缓存。
-import { $, h, escapeHTML, toast, bus, debounce } from './util.js';
+import { $, h, escapeHTML, toast, bus, debounce, isTypingTarget, setPickerOptions } from './util.js';
 import { state } from './state.js';
 import { api } from './api.js';
 import { cardFrontHTML, wordFuriganaHTML, hiraReadHTML, kataReadText } from './word-card.js';
@@ -484,7 +484,7 @@ function refreshAiBox() {
 
 function initVoice() {
   const sel = $('#pr-voice');
-  sel.replaceChildren(...Object.entries(VOICES).map(([k, v]) => h('option', { value: k, text: v.label })));
+  setPickerOptions(sel, ...Object.entries(VOICES).map(([k, v]) => h('option', { value: k, text: v.label })));
   sel.value = state.settings.voice || 'cn-default';
   sel.addEventListener('change', () => bus.emit('settings:patch', { voice: sel.value }));
 }
@@ -515,7 +515,7 @@ export function initPractice() {
   document.addEventListener('keydown', (ev) => {
     if (state.appMode !== 'practice' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const t = ev.target;
-    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    if (isTypingTarget(t)) return;
     if (document.querySelector('dialog[open]')) return;
     if ((ev.key === ' ' || ev.code === 'Space' || ev.key === 'Enter') && t?.tagName !== 'BUTTON') { ev.preventDefault(); flip(); }
     else if (ev.key === 'ArrowRight') { ev.preventDefault(); navigate(true); }

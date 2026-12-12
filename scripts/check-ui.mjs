@@ -68,6 +68,25 @@ try {
       assert.deepEqual(inner,['none','none','0px']);
     }
   }
+  async function openPicker(selector) {
+    const field=page.locator(selector).first();
+    await field.tap();
+    await page.waitForSelector('select:open');
+    const issue=await field.evaluate(el=>{
+      const picker=getComputedStyle(el,'::picker(select)');
+      const option=el.options[0].getBoundingClientRect();
+      if (picker.appearance!=='base-select' || parseFloat(picker.borderRadius)<12) return '未使用圆角列表';
+      if (el.scrollWidth>el.clientWidth+1) return '收起时文字溢出';
+      if (option.left<0 || option.right>innerWidth || option.height<40) return '超出屏幕或触控目标过小';
+      return '';
+    });
+    assert.equal(issue,'',selector+' '+issue);
+  }
+  async function dismissPicker(selector) {
+    await openPicker(selector);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('select:open',{state:'hidden'});
+  }
   await check(1280,862);
   await click('[data-view=read]');
   await checkFilter();
@@ -78,9 +97,15 @@ try {
   await checkFrame();
   await click('#btn-sidebar');
   await checkFilter();
+  await dismissPicker('#lib-lang');
   await page.waitForSelector('.current .du-eq');
   await click('#lib-close');
   await click('[data-view=sing]');
+  await openPicker('#rate-select');
+  await page.tap('#rate-select option[value="1.25"]');
+  assert.equal(await page.textContent('#rate-label'),'1.25×');
+  await openPicker('#rate-select');
+  await page.tap('#rate-select option[value="1"]');
   console.log('✓ 搜索与语种单一焦点框、阅读圆角和 DawnUI 标签定位');
   await click('#btn-play');
   await page.waitForFunction(()=>document.querySelector('#audio').currentTime > .15);
@@ -107,6 +132,8 @@ try {
   await click('[data-view=read]');
   await click('[data-idx="0"] [data-act=edit]');
   await check(390,844);
+  await dismissPicker('#le-words .whl');
+  await dismissPicker('#le-words .wtone');
   const original = await page.inputValue('#le-zh');
   await page.fill('#le-zh','测试翻译');
   await click('#le-save');
@@ -129,8 +156,18 @@ try {
   await click('.app-tabs [data-app=vocab]');
   await page.waitForSelector('.vb-row');
   await check(360,800);
+  await dismissPicker('#vb-sort');
+  await dismissPicker('#vb-scope');
   await click('.app-tabs [data-app=practice]');
   await page.waitForSelector('#pr-card');
+  await check(320,680);
+  await dismissPicker('#pr-voice');
+  await openPicker('#pr-scope');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.inputValue('#pr-scope'),'all');
+  await page.waitForSelector('#pr-card');
+  console.log('✓ 语种、倍速、编辑、单词本与练习下拉框，触摸选择、方向键和 Esc');
   assert.ok(!await page.isVisible('.player'));
   await click('#pr-card');
   await check(390,844);
@@ -248,6 +285,13 @@ try {
   await page.waitForFunction(()=>document.querySelector('#pl-manage-list').innerText.includes('测试歌单'));
   await check(390,844);
   console.log('✓ 外屏新建本地歌单');
+  await page.waitForSelector('#dlg-playlist',{state:'hidden'});
+  await click('#btn-sidebar');
+  await dismissPicker('#pl-sort');
+  await click('.sidebar [data-cmd=import]');
+  await page.setInputFiles('#imp-files',{name:'测试.lrc',mimeType:'text/plain',buffer:Buffer.from('[00:01.00]テスト')});
+  await dismissPicker('.imp-kind');
+  console.log('✓ 歌单排序和动态生成的导入类型下拉框');
   assert.deepEqual(errors,[]);
 } finally {
   await browser?.close();
