@@ -43,10 +43,10 @@
 .pl-progress-track { height: 5px; border-radius: 5px; background: var(--border); overflow: hidden; }
 .pl-progress-fill { height: 100%; width: 0; border-radius: 5px; background: var(--accent); transition: width .25s ease; }
 
-.pl-tabs { display: flex; gap: 4px; padding: 0 18px 8px; border-bottom: 1px solid var(--border); }
+.pl-tabs { display: flex; gap: 4px; margin: 0 22px 10px; }
 .pl-tab {
   border: 0; background: transparent; color: var(--muted); cursor: pointer;
-  padding: 6px 12px; border-radius: 8px 8px 0 0; font-size: 13px;
+  padding: 6px 12px; border-radius: var(--control-radius); font-size: 13px;
 }
 .pl-tab:hover { background: var(--surface-2); color: var(--text-2); }
 .pl-tab.active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
@@ -86,6 +86,6 @@
 @media (max-width: 620px) {
   .pl-row { flex-direction: column; align-items: stretch; }
   .pl-row-actions { justify-content: flex-start; }
-  .pl-tabs { padding: 0 10px 8px; }
+  .pl-tabs { margin: 0 14px 8px; }
   .pl-tab { padding: 6px 8px; font-size: 12px; }
 }

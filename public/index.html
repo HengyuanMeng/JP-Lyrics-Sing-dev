@@ -12,6 +12,9 @@
   <link rel="stylesheet" href="css/studio.css" />
   <link rel="stylesheet" href="css/transport.css" />
   <link rel="stylesheet" href="css/learning.css" />
+  <!-- Optional DawnUI controls · PolyForm Noncommercial 1.0.0, see lib/dawnui/LICENSE.md -->
+  <link rel="stylesheet" href="lib/dawnui/controls.css" />
+  <script type="module" src="lib/dawnui/controls.js"></script>
 </head>
 <body data-app="lyrics" data-source="audio">
 <header class="topbar">
@@ -199,6 +202,7 @@
     </div>
     <div class="lib-filter-row">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6"/></svg><input aria-label="筛选歌名或歌手" id="lib-filter" class="input" type="search" placeholder="搜索歌名或歌手" />
+      <span class="filter-rule" aria-hidden="true"></span>
       <select id="lib-lang" class="input" aria-label="按语种筛选曲库">
         <option value="">全部语种</option>
         <option value="ja">日语</option>

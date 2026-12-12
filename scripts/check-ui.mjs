@@ -35,6 +35,53 @@ try {
   await page.waitForSelector('.line.active');
   assert.equal(await page.locator('.lib-item').count(),6);
   await page.waitForFunction(()=>document.querySelector('#audio').readyState>=2);
+  async function checkFrame() {
+    await page.waitForFunction(() => {
+      const groups = [...document.querySelectorAll('.lt-seg')].filter(g=>g.offsetWidth);
+      return groups.length>=2 && groups.every(g=>{
+        const pill = g.querySelector('.lt-ind').getBoundingClientRect();
+        const current = g.querySelector('button.active')?.getBoundingClientRect();
+        return current && ['top','bottom','left','right'].every(k=>Math.abs(pill[k]-current[k])<=1);
+      });
+    });
+    const {radius,gap} = await page.evaluate(()=>{
+      const box = document.querySelector('#lyrics');
+      const line = box.querySelector('.line.active');
+      const outer = parseFloat(getComputedStyle(box).borderRadius);
+      const inner = parseFloat(getComputedStyle(line).borderRadius);
+      return {radius:inner,gap:outer-inner-parseFloat(getComputedStyle(box).paddingLeft)-1};
+    });
+    assert.ok(radius>=12);
+    assert.equal(gap,0);
+  }
+  async function checkFilter() {
+    const group = page.locator('.lib-filter-row');
+    await click('#lib-filter');
+    for(const id of ['lib-filter','lib-lang']) {
+      if(id==='lib-lang') await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(()=>document.activeElement.id),id);
+      assert.ok(await group.evaluate(el=>el.matches(':focus-within')));
+      const inner = await page.locator('#'+id).evaluate(el=>{
+        const css=getComputedStyle(el);
+        return [css.outlineStyle,css.boxShadow,css.borderTopWidth];
+      });
+      assert.deepEqual(inner,['none','none','0px']);
+    }
+  }
+  await check(1280,862);
+  await click('[data-view=read]');
+  await checkFilter();
+  await checkFrame();
+  await check(840,800);
+  await checkFrame();
+  await check(390,844);
+  await checkFrame();
+  await click('#btn-sidebar');
+  await checkFilter();
+  await page.waitForSelector('.current .du-eq');
+  await click('#lib-close');
+  await click('[data-view=sing]');
+  console.log('✓ 搜索与语种单一焦点框、阅读圆角和 DawnUI 标签定位');
   await click('#btn-play');
   await page.waitForFunction(()=>document.querySelector('#audio').currentTime > .15);
   const first = await time();
@@ -187,6 +234,13 @@ try {
   });
   assert.deepEqual(undo,['ko','ja',null,{source:'练习节拍'},'星降る夜に君と','synced']);
   console.log('✓ 全文撤销恢复语种、来源、原文及时间轴');
+  await click('#btn-more');
+  await click('#more-menu [data-cmd=search]');
+  await click('#dlg-search .sr-tab[data-src=library]');
+  await page.waitForSelector('.sr-tabs.lt-seg .lt-ind');
+  await check(320,680);
+  await click('#dlg-search .dlg-head button');
+  await check(390,844);
   await click('#btn-more');
   await click('#more-menu [data-cmd=playlist]');
   await page.fill('#pl-create-name','测试歌单');

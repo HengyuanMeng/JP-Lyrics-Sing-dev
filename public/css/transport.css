@@ -50,15 +50,15 @@
 .player-side {
   position:absolute; right:0; bottom:calc(100% + 10px); width:min(330px,100%);
   background:var(--surface); border:1px solid var(--rim); box-shadow:var(--shadow);
-  border-radius:20px; padding:16px; display:grid; gap:12px; overflow:auto; max-height:calc(100dvh - var(--player-h) - var(--player-safe) - 24px);
+  border-radius:var(--menu-radius); padding:16px; display:grid; gap:12px; overflow:auto; max-height:calc(100dvh - var(--player-h) - var(--player-safe) - 24px);
 }
 .extra-actions { gap:8px }
-.extra-actions .icon-btn { font-size:13px; width:auto; flex:1; display:flex; align-items:center; justify-content:center; gap:6px; background:var(--surface-2); height:40px; border-radius:13px }
+.extra-actions .icon-btn { font-size:13px; width:auto; flex:1; display:flex; align-items:center; justify-content:center; gap:6px; background:var(--surface-2); height:40px; border-radius:var(--control-radius) }
 .player-side .offset { justify-content:space-between }
 .player-side .offset .icon-btn { width:36px; height:38px }
 .player-side .offset input { padding:5px 2px; width:54px; background:var(--surface-2) }
-.player-side .source { display:flex; padding:4px; border-radius:13px }
-.player-side .source button { font-size:14px; height:34px; border-radius:10px; flex:1 }
+.player-side .source { display:flex; padding:4px; border-radius:calc(var(--control-radius) + 4px) }
+.player-side .source button { font-size:14px; height:34px; border-radius:var(--control-radius); flex:1 }
 .player-side .btn { height:36px }
 .player .status { position:absolute; left:5px; bottom:calc(100% + 4px); max-width:calc(100% - 10px); padding:3px 10px; background:var(--surface); border-radius:10px; height:auto; pointer-events:none }
 .status:empty { display:none }
@@ -88,7 +88,7 @@
   #quick-mic { width:30px }
 }
 @media(max-width:699px) and (min-height:501px), (max-width:549px) {
-  .player { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"track options" "seek seek" "buttons buttons"; padding:12px 15px 10px; gap:4px 2px; border-radius:24px }
+  .player { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"track options" "seek seek" "buttons buttons"; padding:12px 15px 10px; gap:4px 2px; border-radius:var(--round) }
   #track-art { width:42px; border-radius:11px }
   .track { gap:9px }
   .song-head { line-height:1.25 }
