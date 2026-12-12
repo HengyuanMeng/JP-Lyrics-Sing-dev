@@ -44,6 +44,7 @@ export function meaningTargets(entries) {
 }
 
 export function sourceLabel(src) {
+  if (src === 'study') return '示例';
   if (src === 'user') return '手动';
   if (src === 'ai') return 'AI';
   return '机翻';

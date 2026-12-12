@@ -56,6 +56,7 @@ async function loadVocab() {
     return;
   }
   vs.loading = false;
+  renderVocab(); // 先显示已有词条，词典下载不会挡住列表
   // 原形（辞书形）由浏览器端分词器补充
   try {
     await ensureTokenizer();
@@ -66,7 +67,7 @@ async function loadVocab() {
     }
   } catch {}
   if (loadId !== vs.loadId) return;
-  renderVocab();
+  if (!$('#vb-list').contains(document.activeElement)) renderVocab();
   // 当前歌曲第一次打开单词本：自动补全缺失的释义
   if (vs.scope === 'song' && sid && !vs.autoTried.has(sid)) {
     vs.autoTried.add(sid);
@@ -145,17 +146,22 @@ function entryRow(e) {
 
   const meaning = h('input', { class: 'input vb-mean', value: e.meaning || '', placeholder: '释义（可编辑，自动保存）', lang: 'zh-CN' });
     const tag = h('span', { class: `vb-src ${e.meaningSource || ''}`, text: e.meaning ? sourceLabel(e.meaningSource) : '' });
-  const saveMeaning = debounce(async () => {
-    const v = meaning.value.trim();
-    await saveNote(e, { meaning: v, source: 'user' });
-  }, 600);
+  let saveTimer;
+  const commit = () => {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    saveNote(e, { meaning: meaning.value.trim(), source:'user' });
+  };
+  meaning.addEventListener('blur', commit);
   meaning.addEventListener('input', () => {
     e.meaning = meaning.value.trim();
     e.meaningSource = 'user';
     tag.textContent = e.meaning ? '手动' : '';
     tag.className = 'vb-src user';
     aiOne.disabled = true;
-    saveMeaning();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(commit, 600);
   });
 
   const aiOne = h('button', {
@@ -374,6 +380,17 @@ function exportCsv() {
 }
 
 export function initVocab() {
+  const tools = $('.vb-tools');
+  document.addEventListener('click', e => {
+    if (!tools.contains(e.target) || e.target.closest('.vb-actions button')) tools.open = false;
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && tools.open) {
+      tools.open = false;
+      tools.querySelector('summary').focus();
+    }
+  });
+
   $('#vb-scope').addEventListener('change', (e) => { vs.scope = e.target.value; loadVocab(); });
   $('#vb-filter').addEventListener('input', debounce(renderVocab, 150));
   $('#vb-sort').addEventListener('change', renderVocab);

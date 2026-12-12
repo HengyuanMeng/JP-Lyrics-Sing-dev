@@ -1,8 +1,12 @@
-# 日语跟唱 (JP Lyrics Sing)
+# JP Lyrics Sing · 外语跟唱
+
+[新版功能地图、运行方式与验收清单](docs/重构与验收.md) · [插画与生成记录](docs/art.md)
+
+运行 `npm start` 后访问 [本机预览](http://127.0.0.1:8765)。网页运行不依赖 npm 安装。新访客可试听六首原创练习曲，旧库保持原有歌曲和偏好。点击顶部主题可切换到「暮色海岸」。
 
 一个纯前端的日语歌曲跟唱练习与学习工具：曲库管理、歌词编辑、逐字 KTV 高亮、假名 / 罗马音注音、单句循环练习、编辑历史撤销，全部在浏览器本地完成，无需后端服务器。
 
-> **界面与功能来源**：本版界面与功能整体移植自 [WaterEmissary/jp-lyrics-studio](https://github.com/WaterEmissary/jp-lyrics-studio)——由本项目（JP Lyrics Sing）衍生重构的姊妹项目，两作者已沟通并达成一致。衍生版原为 Python FastAPI + SQLite 后端；本仓库保留其前端界面与新功能，但**不引入 Python 服务器**，持久化与在线歌词源全部改为纯客户端实现（详见下文「架构说明」）。
+> **沿革**　旧版界面和功能移植自 [WaterEmissary/jp-lyrics-studio](https://github.com/WaterEmissary/jp-lyrics-studio)——由本项目（JP Lyrics Sing）衍生重构的姊妹项目，两作者已沟通并达成一致。衍生版原为 Python FastAPI + SQLite 后端；本版重新设计了网页与折叠屏交互，保留原有的本地存储和可选云服务。
 
 ## 主要功能
 
@@ -18,15 +22,15 @@
 | 分词显示 | kuromoji 分词后按「文节」组合成单词（`風に`、`触った`、`中で`）；单词样式：边框 / 交替底色 / 下划线 / 无，可「仅长句启用」；布局：分行（原文 / 罗马音 / 中文）或逐词对照（每个词竖排：注音-汉字-罗马音）；悬停原文词 ↔ 罗马音词互相高亮 |
 | 英语模式 | 设置栏顶部「语言」切换日语 / 英语（默认日语，记忆选择）；英语歌曲自动隐藏假名 / 罗马音，改显 IPA 音标行（内置 CMUdict 发音词典，仅英语模式懒加载）；歌词标记支持划掉（词内静音字母斜杠）、连音（词间红色 ⌒）、备注（下方红色小字）；朗读改用英语语音；中文翻译走 en→zh |
 | 韩语模式 | 「语言」可选韩语（한국어）；谚文按韩国语罗马字表记法（Revised Romanization）纯算法转写为罗马字行（含音节间连音 / 鼻音化等标准字母变化，无需词典）；标记复用英语机制（连音 / 备注 / 高亮 / 边框 / 停顿，按词独立存储 koMarks）；朗读改用韩语语音；中文翻译走 ko→zh |
-| 编辑 | 编辑模式（E）：点选单词，Shift 多选 → 合并 / 拆分 / 5 色高亮 / 边框 / 连读 / 停顿 / 备注 / 声调；行编辑器（双击行或 ✎）：原文、时间、字间切分、逐词假名（平/片假名）、逐词罗马音、整行罗马音覆盖、中文；全文编辑（LRC）；编辑可同步到本曲相同歌词（副歌） |
+| 编辑 | 编辑模式（E）：点选单词，再按「多选」点结束词或用 Shift 多选 → 合并 / 拆分 / 5 色高亮 / 边框 / 连读 / 停顿 / 备注 / 声调；行编辑器（双击行或 ✎）：原文、时间、字间切分、逐词假名（平/片假名）、逐词罗马音、整行罗马音覆盖、中文；全文编辑（LRC）；编辑可同步到本曲相同歌词（副歌） |
 | 持久化 | 所有修改保存在浏览器本地（IndexedDB）；修改历史可逐条撤销（同一次操作同步的多行作为一组撤销；全文编辑前自动快照）；我的词典：自定义词与读音，自动分词时整体识别，对所有歌曲生效 |
 | 单词本 | 从歌词自动统计生词（词频、读音、罗马音、出处歌词、中文）；逐词注音（整词逐字都有假名读音，假名本身也标注）；释义可手写 / 机翻 / AI 补全；收藏、自建多词库、错题本筛选、导出 CSV |
 | 练习 | 卡片式出题（来源=单词本），**按出现频率加权抽题**：正面日语汉字 + 假名注音，背面显示读音、释义、出处歌词，点歌词直接播放原句；AI 分析讲解（词性 / 含义 / 例句 / 区别 / 记忆提示）；空格翻面、←/→ 上下一题、朗读 |
-| 其它 | 导出 TXT（原文/分词/假名/罗马音/中文任意组合）与 LRC；主题下拉选择（浅色/深色/跟随系统 + 薄荷绿/暖沙/樱花粉/天蓝/薰衣草）；播放条可收起；字号缩放；移动端适配；快捷键 |
+| 其它 | 导出 TXT（原文/分词/假名/罗马音/中文任意组合）与 LRC；主题下拉选择（暮色海岸/浅色/深色/跟随系统 + 薄荷绿/暖沙/樱花粉/天蓝/薰衣草）；播放条可收起；字号缩放；移动端适配；快捷键 |
 
 快捷键：`空格` 播放/暂停 · `←/→` 上/下一句 · `[ / ]` 降速/升速 · `R` 单句循环 · `A` 对齐（在某句刚开始唱时按）· `E` 编辑模式 · `T` 打点（打轴中）· `Esc` 取消选中 · 行编辑器 `Ctrl+Enter` 保存。
 
-手机竖屏播放栏默认收起辅助控制，点击「…」展开；播放按钮两侧可前后微调 0.1 秒，右侧麦克风按钮打开 KTV 音频识别。键盘左右方向键仍用于切换上一句 / 下一句。
+手机竖屏播放栏默认收起辅助控制，点击右侧的调节按钮展开；播放按钮两侧可前后微调 0.1 秒，右侧麦克风按钮打开 KTV 音频识别。键盘左右方向键仍用于切换上一句 / 下一句。
 
 **AI 从图片导入英语标记**：打开歌曲并切换到英语模式，在「更多 → AI 从图片导入英语标记」上传 PNG/JPEG/WebP（最长图自动分段）。默认带入 AI 校对的接口、模型和密钥，相同接口共用密钥；不同接口的密钥单独存储，修改接口地址时会清空已填密钥。请确认所选模型支持图片输入、JSON 输出与浏览器跨域（AI 校对的默认文本模型不一定支持图片）。图片会发送到所选服务，可能产生费用。识别后仅完整匹配歌词的划线字母及相邻词连音会逐项列出，重复歌词需逐行确认；应用时保留原有标记，已变更的行跳过，并可在修改历史撤销。长图分段可能遗漏跨段内容，请核对结果，必要时裁剪后重试。API Key 默认保存在本次浏览器会话，可选择保存在本机，不参与云同步或导出。
 
@@ -58,12 +62,14 @@ Marumaru 注音支持按词及其上下文匹配分行或文字略有差异的�
 
 ## 架构说明
 
-本项目为**零构建纯前端**（原生 ES Modules，无 npm / 无打包步骤），可直接静态托管：
+本项目为**零构建纯前端**（原生 ES Modules，浏览器运行无需额外安装依赖），可直接静态托管：
 
 ```
 浏览器（全部逻辑）
-├── public/js/*.js        42 个 ES Modules（曲库 / 播放 / 编辑 / 搜索 / 导出 / 单词本 / 练习…）
-├── public/js/api.js      数据层：IndexedDB + localStorage 持久化、LRC 解析、在线源请求
+├── public/js/*.js        按功能拆分的 ES Modules（曲库 / 播放 / 编辑 / 搜索 / 导出 / 单词本 / 练习…）
+├── public/js/api.js      业务接口、LRC 解析、词条与编辑历史
+├── public/js/storage.js  IndexedDB 事务
+├── public/js/providers.js 在线源请求
 ├── public/ncm-worker.js  NCM 本机还原（Web Worker）
 ├── public/lib/           kuromoji.js、kuroshiro、aes-js（NCM）
 └── public/dict/          kuromoji IPADIC 词典（长缓存）
@@ -231,8 +237,8 @@ NCM 算法参考 [ncmdump-js](https://github.com/ant-cave/ncmdump-js/tree/aa127b
 | 功能 | 实现 |
 |------|------|
 | 页面结构 | 原生 HTML / CSS / JavaScript（ES Modules，零构建） |
-| 数据层 | `public/js/api.js`：IndexedDB（歌曲/行/历史/快照/词典/音频）+ localStorage（设置） |
-| 分词与注音 | kuroshiro + kuromoji，词典文件放在 `public/dict/`，库通过 unpkg CDN 加载 |
+| 数据层 | `public/js/api.js` 与 `storage.js` 管理 IndexedDB（歌曲/行/历史/快照/词典/音频）+ localStorage（设置） |
+| 分词与注音 | kuroshiro + kuromoji，词典文件放在 `public/dict/`，所需脚本随站点分发 |
 | 罗马音 | kuroshiro Hepburn 转写，失败时使用内置 kana fallback |
 | 歌词搜索 | LRCLIB API（浏览器直连）+ 网易云（Worker 代理） |
 | 逐字时间轴 | 网易云 yrc（Worker 代理）优先，PetitLyrics API（Type 3）兜底 |
@@ -250,15 +256,18 @@ NCM 算法参考 [ncmdump-js](https://github.com/ant-cave/ncmdump-js/tree/aa127b
 .
 ├── public/               # 静态前端（零构建，可直接托管）
 │   ├── index.html        # 单页：顶栏、曲库侧栏、歌词区、单词本 / 练习区、播放条、所有 <dialog>
-│   ├── css/              # app.css（全部主题 token）、app-polish.css、card-swipe.css、
+│   ├── css/              # app.css、studio.css、learning.css、transport.css、card-swipe.css、
 │   │                     #   playlists.css（歌单条 / 导入对话框 / 进度条）
-│   ├── js/               # ES Modules（api / state / main / library / song / player /
+│   ├── js/               # ES Modules（main / workspace / preferences / api / storage / providers /
+│   │                     #   state / library / song / player /
 │   │                     #   render / editor / search / timing / analyzer / kana /
 │   │                     #   vocab-core + vocab（单词本）/ quiz-core + practice（卡片练习）/
 │   │                     #   line-jump / ai-client（AI 传输）/ ai（AI 校对界面）/
 │   │                     #   ai-review（AI 校对校验）/ ai-word-core（AI 释义与讲解）/
 │   │                     #   playlist-core（歌单纯数据层）/ playlists（歌单 UI 与批量导入）/
 │   │                     #   export / tts / util 等）
+│   ├── art/              # 主题、图标与封面
+│   ├── music/            # 新访客用的短曲，歌词见 js/studies.js
 │   ├── ncm-worker.js     # NCM 还原 + 元数据解密（Web Worker）
 │   ├── lib/              # kuromoji.js、kuroshiro、aes-js、NCM-LICENSES.txt
 │   └── dict/             # kuromoji IPADIC 词典（长缓存）
@@ -315,5 +324,4 @@ NCM 算法参考 [ncmdump-js](https://github.com/ant-cave/ncmdump-js/tree/aa127b
 node scripts/build-marumaru-index.mjs
 ```
 
-支持 `--pages=N`（只抓前 N 页）、`--out=path`、`--concurrency=N` 参数。注意：仓库刻意不提供
-package.json（Workers Builds 检测到 npm 项目会构建失败），重建索引直接跑上面的命令即可。
+支持 `--pages=N`（只抓前 N 页）、`--out=path`、`--concurrency=N` 参数。也可以运行 `npm run index:marumaru`。

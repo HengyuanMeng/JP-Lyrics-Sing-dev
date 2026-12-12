@@ -105,7 +105,7 @@ function restart() {
   }
   $('#pr-empty').hidden = true;
   $('#pr-card').hidden = false;
-    setStatus('按出现频率加权抽题：出现越多的词越常被抽到');
+    setStatus('点击翻面 · 左右滑动切题');
   next();
 }
 
@@ -339,7 +339,7 @@ function applyFaces(card, front, back, animate) {
 }
 
 function speakButton(text, entry) {
-  const btn = h('button', { type: 'button', class: 'btn small ghost pr-say', text: '🔊', title: '朗读单词', 'aria-label': '朗读单词' });
+  const btn = h('button', { type: 'button', class: 'btn small ghost pr-say', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4zM15 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg>', title: '朗读单词', 'aria-label': '朗读单词' });
   btn.addEventListener('click', async (ev) => { ev.stopPropagation(); stopLinePreview(); if (await speak(text)) recordStudied(entry); });
   return btn;
 }

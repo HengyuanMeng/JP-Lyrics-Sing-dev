@@ -1,3 +1,4 @@
+import { coverIndex, isStudy } from './studies.js';
 // 歌曲生命周期：打开 / 重新加载 / 后台分词分析并回写 / 联网补充（Marumaru 注音、网易云 yrc / PetitLyrics 逐字时间轴、机器翻译）
 import { $, toast, bus, setStatus, sleep, normText } from './util.js';
 import { state } from './state.js';
@@ -5,14 +6,15 @@ import { api } from './api.js';
 import { renderSong, renderLineContent, rerenderAllLines, applyDisplayClasses } from './render.js';
 import { analyzeText, ensureTokenizer, wordsMatchText, hasUnreadWords, hasUnreadDigits, fallbackWords, parseRubyHTML, normRubyText, alignRubyToText, alignRubyByContext } from './analyzer.js';
 import { ROMA_VER } from './source-roma.js';
-import { loadSongAudio, lyricTime, seekLyric, syncHighlight } from './player.js';
+import { loadSongAudio, tapSync, finishTapSync, lyricTime, seekLyric, syncHighlight } from './player.js';
 import { isCoarseTiming } from './timing.js';
-import { isEnglish, isKorean, isWordMarks } from './english.js';
+import { isEnglish, isWordMarks } from './english.js';
 import { loadCMUDict } from './ipa.js';
 import { detectLyricLang } from './langdetect.js';
 import { normalizeNeteaseLine } from './netease-lyrics.js';
 
 let analysisGen = 0;
+let openGeneration = 0;
 const ROMA_SYNC_VERSION = 3;
 const offeredNeteaseRepair = new Set();
 
@@ -56,11 +58,16 @@ function applySongLang(song) {
 }
 
 export async function openSong(id, { keepPosition = false } = {}) {
+  if (tapSync.active && !confirm('打开歌曲会取消尚未保存的打轴，继续吗？')) return null;
+  if (tapSync.active) finishTapSync(false);
+  const generation = ++openGeneration;
   const pos = keepPosition ? lyricTime() : 0;
   let song;
   try {
     song = await api.song(id);
+    if (generation !== openGeneration) return null;
   } catch (e) {
+    if (generation !== openGeneration) return null;
     toast('打开失败：' + e.message, { error: true });
     return null;
   }
@@ -69,6 +76,8 @@ export async function openSong(id, { keepPosition = false } = {}) {
   } catch (e) {
     toast('清理括号假名失败：' + e.message, { error: true });
   }
+  if (generation !== openGeneration) return null;
+  ++analysisGen;
   const sameSong = state.song?.id === song.id;
   state.song = song;
   applySongLang(song);
@@ -94,8 +103,14 @@ function maybeAutoWordTiming(song) {
 
 export function updateSongHeader() {
   const s = state.song;
-  $('#song-title').textContent = s ? s.title || '未命名歌曲' : 'JP Lyrics Studio';
-  $('#song-artist').textContent = s ? (s.artist || '') : '日语歌曲练习';
+  const art = $('#track-art');
+  if (art) {
+    const index = coverIndex(s?.id || '');
+    art.style.setProperty('--x', index%3*50 + '%');
+    art.style.setProperty('--y', Math.floor(index/3)*50 + '%');
+  }
+  $('#song-title').textContent = s ? s.title || '未命名歌曲' : 'JP Lyrics Sing';
+  $('#song-artist').textContent = s ? [s.artist, isStudy(s.id) ? '原创练习曲' : ''].filter(Boolean).join(' · ') : '导入或搜索歌曲';
   $('#offset-input').value = String(s?.offset || 0);
   document.body.classList.toggle('has-song', !!s);
   document.body.classList.toggle('has-lyrics', !!s?.lines?.length);
@@ -155,7 +170,7 @@ export async function analyzeSong({ onlyUnedited = false, force = false } = {}) 
     const batch = pending;
     pending = [];
     try {
-      await api.patchLines(song.id, batch, { record: false });
+      await api.patchLines(song.id, batch, { record: false, guard: 'analysis' });
     } catch (e) {
       console.warn('[analyze] 回写失败', e);
     }
@@ -163,6 +178,7 @@ export async function analyzeSong({ onlyUnedited = false, force = false } = {}) 
   for (let i = 0; i < todo.length; i++) {
     if (gen !== analysisGen || state.song !== song) return;
     const ln = todo[i];
+    const expectedText = ln.text;
     const key = ln.text + '\u0000' + (ln.ruby || '') + '\u0000' + (ln.roma || '');
     let words = cache.get(key);
     if (!words) {
@@ -173,13 +189,15 @@ export async function analyzeSong({ onlyUnedited = false, force = false } = {}) 
       }
       cache.set(key, words);
     }
+    if (gen !== analysisGen || state.song !== song) return;
+    if (ln.wordsEdited || ln.text !== expectedText) continue;
     const staleRoMarks = !!ln.roMarks;
     ln.words = JSON.parse(JSON.stringify(words));
     if (ln.roma) ln.romaVer = ROMA_VER;   // 这次的读音已经按来源罗马音校正过
     if (onlyUnedited || force) ln.romaji = ln.wordsEdited ? ln.romaji : null;
     if (staleRoMarks) ln.roMarks = null; // 重分析后词序号变化，罗马音行标记失效
     renderLineContent(ln);
-    pending.push({ id: ln.id, words: ln.words, ...(staleRoMarks ? { roMarks: null } : {}), ...(onlyUnedited || force ? { romaji: ln.romaji || null } : {}), ...(ln.romaVer ? { romaVer: ln.romaVer } : {}) });
+    pending.push({ id: ln.id, expectedText, words: ln.words, ...(staleRoMarks ? { roMarks: null } : {}), ...(onlyUnedited || force ? { romaji: ln.romaji || null } : {}), ...(ln.romaVer ? { romaVer: ln.romaVer } : {}) });
     if (pending.length >= 40) await flush();
     if (i % 8 === 7) {
       setStatus(`分词分析 ${i + 1}/${todo.length}`);
@@ -509,27 +527,40 @@ export async function translateMissing() {
   if (!todo.length) { toast('所有行都已有中文'); return; }
   setStatus(`机器翻译 ${todo.length} 行…（MyMemory 免费接口，较慢）`);
   const patches = [];
+  const from = state.settings.songLang;
+  let failure;
   for (let i = 0; i < todo.length; i += 10) {
+    if (state.song !== song || from !== state.settings.songLang) return;
     const chunk = todo.slice(i, i + 10);
     try {
-      const res = await api.online.translate(chunk.map(l => l.text), { from: isEnglish() ? 'en' : (isKorean() ? 'ko' : 'ja') });
+      const texts = chunk.map(l => l.text);
+      const res = await api.online.translate(texts, { from });
+      if (state.song !== song || from !== state.settings.songLang) return;
       chunk.forEach((ln, j) => {
         const zh = res.results?.[j] || '';
-        if (zh) { ln.zh = zh; renderLineContent(ln); patches.push({ id: ln.id, zh }); }
+        if (zh && !ln.zh && ln.text === texts[j]) patches.push({ id: ln.id, expectedText: texts[j], zh });
       });
       setStatus(`机器翻译 ${Math.min(i + 10, todo.length)}/${todo.length}`);
     } catch (e) {
-      setStatus('翻译失败：' + e.message, { error: true });
+      failure = e;
       break;
     }
   }
-  if (patches.length) await api.patchLines(song.id, patches, { record: true, kind: 'edit', note: '机器翻译' });
-  setStatus(`翻译完成：${patches.length} 行`);
+  const result = patches.length ? await api.patchLines(song.id, patches, { record:true, note:'机器翻译', guard:'translation' }) : { lines:[] };
+  if (state.song !== song) return;
+  for (const saved of result.lines) {
+    const ln = song.lines.find(line => line.id === saved.id);
+    if (!ln || ln.zh || ln.text !== saved.text) continue;
+    ln.zh = saved.zh;
+    renderLineContent(ln);
+  }
+  const message = '已补充 ' + result.lines.length + ' / ' + todo.length + ' 行翻译';
+  setStatus(failure ? message + '，翻译中断：' + failure.message : message, { error:!!failure });
 }
 
 export function initSong() {
+  bus.on('song:closed', () => { ++analysisGen; ++openGeneration; finishTapSync(false); });
   bus.on('song:reload', ({ keepPosition } = {}) => state.song && openSong(state.song.id, { keepPosition }));
   bus.on('song:reanalyze', (opts) => analyzeSong(opts));
   bus.on('song:changed', () => updateSongHeader());
 }
-

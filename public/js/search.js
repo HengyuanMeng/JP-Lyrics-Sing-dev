@@ -55,7 +55,7 @@ async function doSearch() {
   const libHits = state.songs.filter(s => lq.split(/\s+/).every(tok => `${s.title} ${s.artist}`.toLowerCase().includes(tok)));
   panes.library.replaceChildren(...(libHits.length ? libHits.map(s => resultItem({
     title: s.title, meta: `${s.artist || ''} · ${s.lineCount} 行${s.hasAudio ? ' · 有音频' : ''}`, badge: '曲库',
-    onClick: async () => { $('#dlg-search').close(); await openSong(s.id); },
+    onClick: async () => { $('#dlg-search').close(); if (await openSong(s.id)) bus.emit('app:mode','lyrics'); },
   })) : [h('div', { class: 'muted pad', text: '曲库中没有匹配的歌曲' })]));
   setDot('library', libHits.length ? 'done' : 'empty');
 
@@ -136,6 +136,7 @@ async function commitLyrics({ source, sourceId, title, artist, album, duration, 
     if (res.existed) toast('曲库中已有这首歌，已打开（保留了你之前的修改）');
   }
   $('#dlg-search').close();
+  bus.emit('app:mode','lyrics');
   bus.emit('library:refresh');
   return song;
 }

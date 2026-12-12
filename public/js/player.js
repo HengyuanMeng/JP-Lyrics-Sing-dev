@@ -1,5 +1,5 @@
 // 播放控制：本地音频 / 计时器两种音源、全局倍速、歌词同步高亮、逐字 KTV 进度、单句播放/循环、打轴。
-import { $, $$, fmtTime, toast, bus, setStatus, debounce } from './util.js';
+import { $, $$, fmtTime, toast, bus, setStatus } from './util.js';
 import { state } from './state.js';
 import { api } from './api.js';
 import { renderLineContent } from './render.js';
@@ -52,6 +52,8 @@ export function isPlaying() {
 export function play() {
   stopLinePreview();
   if (player.mode === 'timer') {
+    if (!state.song) return toast('请先打开一首歌');
+    if (timerEnd() && player.timerBase >= timerEnd()) player.timerBase = 0;
     if (!player.timerRunning) {
       player.timerRunning = true;
       player.timerStartedAt = performance.now();
@@ -118,6 +120,7 @@ export function applyVolume() {
   const slider = $('#volume');
   if (slider) {
     slider.value = String(vol);
+    slider.style?.setProperty('--progress', vol*100 + '%');
     slider.disabled = player.mode === 'timer';
     slider.title = player.mode === 'timer' ? '计时模式下音量由外部播放器控制' : '音量（- / = 调节，Ctrl+↑/↓ 微调）';
   }
@@ -162,6 +165,8 @@ export function loadSongAudio(song) {
   const token = ++audioLoadToken;
   clearSegment();
   pause();
+  a.removeAttribute('src');
+  a.load();
   if (song?.audio) {
     // 音频以 Blob 存于 IndexedDB，object URL 异步生成；期间先进入音频模式
     player.hasAudio = true;
@@ -183,14 +188,13 @@ export function loadSongAudio(song) {
     });
     applyVolume(); // src 变更后部分浏览器会重置音量
   } else {
-    a.removeAttribute('src');
-    a.load();
     player.hasAudio = false;
     setMode(song?.lines?.length ? 'timer' : 'audio', { quiet: true });
   }
   player.timerBase = 0;
   player.timerRunning = false;
   player.timerDuration = null;
+  syncHighlight();
   a.playbackRate = player.rate;
   updateTimeUI();
   updatePlayUI();
@@ -201,9 +205,17 @@ export function setMode(mode, { quiet = false } = {}) {
     toast('当前歌曲没有音频，请先上传音频');
     mode = 'timer';
   }
-  if (player.mode !== mode) pause();
+  const change = player.mode !== mode;
+  const position = change ? Math.max(0, lyricTime()) : 0;
+  if (change) pause();
   player.mode = mode;
   if (mode === 'audio') player.timerDuration = null;
+  if (change) {
+    clearSegment();
+    if (mode === 'timer') player.timerBase = position;
+    else if (player.hasAudio && audio().getAttribute('src')) audio().currentTime = Math.max(0, position + offset());
+    syncHighlight(true);
+  }
   document.body.dataset.source = mode;
   $$('button[data-source]').forEach(b => b.classList.toggle('active', b.dataset.source === mode));
   applyVolume(); // 计时模式下音量滑杆置灰
@@ -222,7 +234,10 @@ function startLoop() {
     syncHighlight();
     checkSegment();
     updateTimeUI();
-    if (player.mode === 'timer') updatePlayUI();
+    if (player.mode === 'timer' && !player.segment && timerEnd() > 0 && lyricTime() >= timerEnd()) {
+      pause();
+      seekLyric(timerEnd());
+    }
     if (isPlaying()) rafId = requestAnimationFrame(tick);
   };
   rafId = requestAnimationFrame(tick);
@@ -270,7 +285,7 @@ export function centerLine(el, behavior = 'smooth', onlyIfFar = false) {
   const view = $('#lyrics');
   const rect = el.getBoundingClientRect();
   const vr = view.getBoundingClientRect();
-  const target = vr.height * 0.38;
+  const target = vr.height * 0.45;
   const delta = rect.top - vr.top - target + rect.height / 2;
   if (onlyIfFar && Math.abs(delta) < vr.height * 0.18) return;
   view.scrollTo({ top: Math.max(0, view.scrollTop + delta), behavior });
@@ -542,9 +557,9 @@ export function stepLine(dir) {
 }
 
 // ------------------------------------------------------------ 偏移（整体对齐歌词与音频）
-const saveOffset = debounce(async (id, v) => {
+async function saveOffset(id, v) {
   try { await api.patchSong(id, { offset: v }); } catch (err) { toast('偏移保存失败：' + err.message, { error: true }); }
-}, 500);
+}
 
 export function setOffset(v, { quiet = false } = {}) {
   if (!state.song) return;
@@ -589,6 +604,7 @@ export function calibrateOffset() {
 export const tapSync = { active: false, idx: 0, stamps: [] };
 
 export function startTapSync() {
+  if (tapSync.active || tapSync.saving) return;
   const lines = state.song?.lines || [];
   if (!lines.length) { toast('没有歌词可打轴'); return; }
   if (!player.hasAudio) { toast('打轴需要先上传音频'); return; }
@@ -605,17 +621,22 @@ export function startTapSync() {
 }
 
 export function tap() {
-  if (!tapSync.active) return;
+  if (!tapSync.active || tapSync.saving) return;
   const lines = state.song.lines;
   if (tapSync.idx >= lines.length) return;
-  tapSync.stamps[tapSync.idx] = Math.max(0, (audio().currentTime || 0) - offset());
+  const time = Math.max(0, (audio().currentTime || 0) - offset());
+  if (Math.round(time * 1000) <= Math.round(tapSync.stamps.at(-1) * 1000)) {
+    toast('请在上一个打点之后继续，或先撤销打点');
+    return;
+  }
+  tapSync.stamps[tapSync.idx] = time;
   tapSync.idx++;
   updateTapUI();
   if (tapSync.idx >= lines.length) toast('全部打完，点「完成」保存');
 }
 
 export function untap() {
-  if (!tapSync.active || tapSync.idx === 0) return;
+  if (!tapSync.active || tapSync.saving || tapSync.idx === 0) return;
   tapSync.idx--;
   tapSync.stamps.length = tapSync.idx;
   const t = tapSync.stamps[tapSync.idx - 1] ?? 0;
@@ -624,29 +645,30 @@ export function untap() {
 }
 
 export async function finishTapSync(save = true) {
-  const lines = state.song?.lines || [];
+  if (!tapSync.active || (save && tapSync.saving)) return;
+  const song = state.song;
+  const stamps = [...tapSync.stamps];
+  if (save && !stamps.length) { toast('请先打点，或点击取消退出'); return; }
+  if (save) {
+    tapSync.saving = true;
+    $('#tapbar').inert = true;
+    try {
+      await api.saveTapTiming(song.id, song.lines.map(line => line.id), stamps);
+    } catch (e) {
+      toast('保存失败：' + e.message, { error: true });
+      return;
+    } finally {
+      tapSync.saving = false;
+      $('#tapbar').inert = false;
+    }
+  }
   tapSync.active = false;
   $('#tapbar').hidden = true;
   document.body.classList.remove('tapping');
   $$('.line.tap-next').forEach(el => el.classList.remove('tap-next'));
-  if (!save || !tapSync.stamps.length) return;
-  // 未打到的行：沿用最后一个间隔往后排
-  const patches = [];
-  let last = 0;
-  lines.forEach((ln, i) => {
-    let t = tapSync.stamps[i];
-    if (!Number.isFinite(t)) t = last + 3;
-    last = t;
-    patches.push({ id: ln.id, time: Math.round(t * 1000) / 1000, end: null });
-  });
-  try {
-    const res = await api.patchLines(state.song.id, patches, { record: true, kind: 'timing', note: '打轴' });
-    await api.patchSong(state.song.id, { timeline: 'synced' });
+  if (save && state.song === song) {
     bus.emit('song:reload', { keepPosition: true });
-    toast(`已保存 ${tapSync.stamps.length} 句时间`);
-    return res;
-  } catch (e) {
-    toast('保存失败：' + e.message, { error: true });
+    toast('已保存 ' + stamps.length + ' 句时间');
   }
 }
 
@@ -663,14 +685,18 @@ function updateTapUI() {
 }
 
 // ------------------------------------------------------------ UI
+function timerEnd() {
+  const last = state.song?.lines?.at(-1);
+  return player.timerDuration ?? (last ? Math.max(last.end || 0, last.time + 5) : 0);
+}
+
 function updateTimeUI() {
   const cur = $('#time-cur');
   const dur = $('#time-dur');
   const bar = $('#seek');
   if (player.mode === 'timer') {
     cur.textContent = fmtTime(lyricTime());
-    const last = state.song?.lines?.at?.(-1);
-    const total = player.timerDuration ?? (last ? last.time + 5 : 0);
+    const total = timerEnd();
     dur.textContent = total ? fmtTime(total, 0) : '--:--';
     if (!bar._dragging) bar.value = total ? String(Math.min(1000, lyricTime() / total * 1000)) : '0';
   } else {
@@ -680,11 +706,14 @@ function updateTimeUI() {
     dur.textContent = Number.isFinite(d) ? fmtTime(d, 0) : '--:--';
     if (!bar._dragging) bar.value = Number.isFinite(d) && d > 0 ? String((a.currentTime / d) * 1000) : '0';
   }
+  bar.style?.setProperty('--progress', Number(bar.value) / 10 + '%');
 }
 
 function updatePlayUI() {
   const playing = isPlaying();
   const btn = $('#btn-play');
+  if (btn.dataset?.playing === String(playing)) return;
+  if (btn.dataset) btn.dataset.playing = String(playing);
   btn.innerHTML = playing
     ? '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>'
     : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
@@ -729,21 +758,21 @@ export function initPlayer() {
 
   const bar = $('#seek');
   bar.addEventListener('input', () => {
+    if (!bar._dragging) clearSegment();
     bar._dragging = true;
     const frac = Number(bar.value) / 1000;
     if (player.mode === 'timer') {
-      const last = state.song?.lines?.at?.(-1);
-      seekLyric(frac * (player.timerDuration ?? (last ? last.time + 5 : 0)));
+      seekLyric(frac * (timerEnd()));
     } else if (Number.isFinite(a.duration)) {
       a.currentTime = frac * a.duration;
     }
   });
-  bar.addEventListener('change', () => { bar._dragging = false; clearSegment(); });
+  for (const event of ['change','pointerup','pointercancel','blur']) bar.addEventListener(event, () => { bar._dragging = false; });
 
   $('#rate-select').addEventListener('change', (e) => setRate(Number(e.target.value)));
   $$('button[data-source]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.source)));
 
-  // 音量（不在设置抽屉中，手动绑定；polish.js 会自动为其补齐滑杆样式）
+  // 音量
   const vol = $('#volume');
   if (vol) {
     vol.addEventListener('input', (e) => setVolume(Number(e.target.value)));

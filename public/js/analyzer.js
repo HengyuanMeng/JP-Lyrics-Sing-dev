@@ -11,7 +11,7 @@ import { escapeHTML, normText } from './util.js';
 import { normalizeKanji } from './kanji-normalize.js';
 import { alignSourceRoma, numberReading, numberReadingInfo } from './source-roma.js';
 
-const DICT_PATH = '/dict/';
+const DICT_PATH = 'dict/';
 
 // 原项目内置的常见误读修正（kuromoji-IPADIC 在歌词里常读错）
 const DEFAULT_READINGS = {
