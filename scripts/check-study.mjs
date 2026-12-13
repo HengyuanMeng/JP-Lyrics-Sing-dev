@@ -3,6 +3,7 @@ import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { preview } from './preview.mjs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const dev = process.argv.includes('--dev');
 const server = dev ? null : preview().listen(0,'127.0.0.1');
@@ -17,6 +18,13 @@ try {
     const req = route.request();
     if (req.method() === 'GET' && req.url().startsWith(origin) && !req.url().includes('/api/')) return route.continue();
     return route.abort();
+  });
+  // 模拟静态站点仅返回整首音频（HTTP 200），即使浏览器请求指定的字节区间。
+  if (!dev) await page.route('**/music/*.mp3', route=>{
+    const file = new URL(route.request().url()).pathname;
+    if (!/^\/music\/[0-5]\.mp3$/.test(file)) return route.abort();
+    const path = fileURLToPath(new URL('../public'+file, import.meta.url));
+    return route.fulfill({status:200,contentType:'audio/mpeg',path});
   });
   page.setDefaultTimeout(dev ? 24000 : 6000);
   const loc = s=>page.locator(s).first();
@@ -47,6 +55,11 @@ try {
   const layouts = [[320,640],[390,844],[720,360],[764,610],[860,800],[1360,900]];
   await page.goto(origin);
   await page.waitForSelector('.line.active');
+  await page.waitForFunction(()=>document.querySelector('#audio').readyState>=2);
+  await tap('#btn-next');
+  await page.waitForFunction(()=>document.querySelector('.line.active')?.dataset.idx==='1');
+  assert.ok(await page.locator('#audio').evaluate(a=>a.currentTime>1 && a.seekable.end(0)>a.currentTime));
+  console.log('✓ 示例音频在整文件响应下可跳转至第二句');
   await home();
   assert.equal(page.url(),origin+'#/learn');
   assert.equal(await page.isVisible('#library'),false);
@@ -147,8 +160,18 @@ try {
       assert.match(await loc('.s-prompt').textContent(),/＿＿/);
       await bounds(764,610);
       await capture('歌词填空');
+      await page.evaluate(()=>{
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function(...args){
+          if (this instanceof HTMLAudioElement && this.id !== 'audio') window.exampleAudio = this;
+          return play.apply(this,args);
+        };
+      });
       await tap('.s-task .s-subtle');
-      await page.waitForTimeout(450);
+      await page.waitForFunction(()=>{
+        const a = window.exampleAudio;
+        return a && !a.paused && a.currentTime>0 && a.seekable.length && a.seekable.end(0)>a.currentTime;
+      });
       assert.doesNotMatch(await loc('#toast').textContent(),/没有音频|播放失败|找不到/);
     }
     await tap('.s-option');

@@ -698,7 +698,7 @@ async function removeAudioBlob(id) {
 
 const audioUrlCache = new Map(); // songId → { bust, url }
 
-/** 取音频的 object URL（Blob 从 IndexedDB 读出后生成；同 bust 复用，换 bust 时重建）。 */
+/** 取音频的 object URL。同 bust 复用，换 bust 时重建。 */
 async function audioUrl(id, bust = '') {
   const key = String(bust);
   const hit = audioUrlCache.get(id);
@@ -707,8 +707,8 @@ async function audioUrl(id, bust = '') {
     audioUrlCache.set(id, hit);
     return hit.url;
   }
-  if (isStudy(id) && (await idbGet('songs', id))?.audio?.bundled) return 'music/' + id.at(-1) + '.mp3';
-  const rec = await idbGet('audio', id);
+  // 静态托管可能忽略 Range 请求。示例短曲也用 Blob，确保切句和原句预览能定位。
+  const rec = await getAudioBlob(id);
   if (!rec) throw new Error('该歌曲还没有音频');
   // 并发的播放器和例句预览可能请求同一个 Blob。
   const existing = audioUrlCache.get(id);
