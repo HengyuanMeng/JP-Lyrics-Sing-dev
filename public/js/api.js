@@ -57,6 +57,8 @@ const DEFAULT_SETTINGS = {
   autoWordTiming: true,     // 打开没有逐字时间轴的歌曲时自动获取
   cloudSync: true,          // 登录后启用云同步（本地变更防抖推送）
   songOrder: [],            // 曲库手动排序（歌曲 id 列表；随设置云同步）
+  librarySort: 'manual',
+  playlistListSort: 'default',
   vocabNotes: {},           // 单词本笔记（按词面：{meaning, source, note, starred}；随设置云同步）
   vocabCollections: [],
   playlists: [],            // 网易云歌单定义与逐首导入进度（随设置云同步，见 playlist-core.js）
@@ -408,6 +410,7 @@ async function songs() {
     title: s.title,
     artist: s.artist,
     album: s.album,
+    duration: s.duration,
     source: s.source,
     sourceId: s.sourceId,
     lyricSource: s.lyricSource,

@@ -99,6 +99,8 @@ registry['#lib-filter'] = new FakeEl('input');
 registry['#lib-list'] = new FakeEl('div');
 registry['#lib-count'] = new FakeEl('span');
 registry['#playlist-tools'] = new FakeEl('div');
+registry['#pl-sort'] = new FakeEl('select');
+registry['#pl-deduplicate'] = new FakeEl('button');
 
 function fire(el, type, extra = {}) {
   const ev = {

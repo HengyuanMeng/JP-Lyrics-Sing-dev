@@ -30,7 +30,7 @@
 | `worker/src/index.js` | 新增 3 个端点与处理函数；新增 `neteaseHeaders()` / `compactTrack()` / `compactPlaylist()` / `httpsUrl()`；根路由 `/api` 列出新端点 |
 | `public/js/api.js` | `DEFAULT_SETTINGS` 加 `playlists` / `activePlaylistId`；`api.online` 加 `playlistSearch` / `playlist` / `playlistTracks` / `neteaseSongPayload` |
 | `public/js/cloud.js` | `mergeConfig()` 增加 `playlists` 按 id 合并分支、跳过 `activePlaylistId`；新增 `beginBulkImport()` / `endBulkImport()` 挂起自动推送 |
-| `public/js/library.js` | 歌单视图：支持拖拽及上下按钮排序、读音和添加顺序、添加与移除歌曲；未导入占位可单首补导 |
+| `public/js/library.js` | 曲库与歌单的歌曲排序、手动调整顺序、添加与移除歌曲，未导入占位可单首补导 |
 | `public/js/search.js` | `loadNetease()` 改为调用 `api.online.neteaseSongPayload()`，歌词映射不再有两套实现 |
 | `public/js/main.js` | 引入并调用 `initPlaylists()`；`runCommand` 增加 `playlist` 分支 |
 | `public/index.html` | 引入 `playlists.css`；新增 `#playlist-bar`、`#playlist-progress`、`#dlg-playlist`；侧栏底加「导入 / 管理歌单」按钮 |
@@ -46,7 +46,9 @@ Dataverse 表结构（歌单定义存在 `configJson` 里）、IndexedDB schema�
 1. 点击左侧「▤ 导入 / 管理歌单」或歌单条末尾的「＋ 歌单」。
 2. 「粘贴链接」页填入网易云歌单分享链接 / 带 `id=` 的地址 / 纯数字 ID；或「搜索歌单」页按关键词查找。
 3. 也可在「管理 / 批量导入」新建并重命名歌单。曲库歌曲旁的「＋」可同时加入多个歌单；歌单中尚未导入的网易云曲目也可加入其他歌单，仍可在目标歌单导入。
-4. 左侧选中歌单后，可切换手动、日语读音或添加顺序。手动模式下拖动手柄或用上下按钮调整顺序；筛选时先清空筛选才能调整。读音由本机日语词典估计，未知词按原文排序，专有名词读法可能不准确。
+4. 在「管理 / 批量导入」的「歌单排序」中选择名称、创建时间、最近更新或曲目数。侧栏歌单标签和「添加到歌单」也会采用该顺序。
+   - 在侧栏「排序」中按添加时间、歌名、日语读音、歌手、专辑或时长排列歌曲。曲库和每个歌单分别保存选择，缺失的信息排在末尾。
+   - 切回「手动顺序」可恢复原排列。清空筛选后可拖动手柄或使用歌单内的上下按钮调整位置。读音由本机日语词典估计，未知词按原文排序，专有名词读法可能不准确。
 5. 歌单中可移除单首或一键清除重复，只影响当前歌单，不删除曲库歌曲、音频或歌词；去重按本地歌曲 ID 或网易云歌曲 ID 匹配，不按同名误删。
 6. 点进度条上的「开始导入」或在「管理 / 批量导入」页点「开始导入」，逐首拉取歌词写入曲库。
    可暂停 / 停止；进度与每首状态持久化，刷新后从「续跑未导入」继续。

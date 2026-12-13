@@ -195,13 +195,20 @@
       <button class="icon-btn" id="lib-close" type="button" aria-label="关闭曲库"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
     </div>
     <div id="playlist-bar" class="pl-bar" role="group" aria-label="歌单列表"></div>
-    <div id="playlist-tools" class="pl-tools" hidden>
-      <label>排序 <select id="pl-sort" class="input" aria-label="歌单排序">
+    <div id="playlist-tools" class="pl-tools">
+      <label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h12M3 11h9M3 16h5M18 5v15m-4-4 4 4 4-4"/></svg>排序
+      <select id="pl-sort" class="input" aria-label="歌曲排序">
         <option value="manual">手动顺序</option>
+        <option value="newest">最近添加</option>
+        <option value="added">最早添加</option>
+        <option value="title">歌名</option>
         <option value="reading">日语读音</option>
-        <option value="added">添加顺序</option>
+        <option value="artist">歌手</option>
+        <option value="album">专辑</option>
+        <option value="duration">时长从短到长</option>
+        <option value="durationDesc">时长从长到短</option>
       </select></label>
-      <button id="pl-deduplicate" class="btn small" type="button">清除重复</button>
+      <button id="pl-deduplicate" class="btn small" type="button" hidden>清除重复</button>
     </div>
     <div class="lib-filter-row">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6"/></svg><input aria-label="筛选歌名或歌手" id="lib-filter" class="input" type="search" placeholder="搜索歌名或歌手" />
@@ -342,6 +349,7 @@
 </div>
 
 <!-- ============================== 播放条 ============================== -->
+<div class="player-slot">
 <footer class="player glass">
   <div class="track" data-cmd="info" role="button" tabindex="0" aria-label="歌曲信息与音频">
     <div class="cover" id="track-art" aria-hidden="true"></div>
@@ -426,6 +434,7 @@
   <div id="status" class="status" role="status" aria-live="polite"></div>
   <audio id="audio" preload="auto" playsinline></audio>
 </footer>
+</div>
 <button id="btn-player-expand" class="player-expand" type="button" title="展开播放条" aria-label="展开播放条">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>
 </button>
@@ -584,6 +593,18 @@
         <input id="pl-create-name" class="input" type="text" maxlength="100" placeholder="输入新歌单名称" required />
         <button class="btn primary" type="submit">新建歌单</button>
       </form>
+      <label class="pl-list-order">歌单排序
+        <select id="pl-list-sort" class="input" aria-label="歌单列表排序">
+          <option value="default">默认顺序</option>
+          <option value="name">名称正序</option>
+          <option value="nameDesc">名称倒序</option>
+          <option value="newest">最近创建</option>
+          <option value="oldest">最早创建</option>
+          <option value="updated">最近更新</option>
+          <option value="most">曲目从多到少</option>
+          <option value="fewest">曲目从少到多</option>
+        </select>
+      </label>
       <div id="pl-manage-list" class="pl-manage"></div>
       <div class="pl-note muted small">
         「开始导入」会逐首拉取歌词并写入曲库：单并发、每首间隔 0.6 秒，失败自动退避重试 3 次。

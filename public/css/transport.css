@@ -4,7 +4,23 @@
   grid-template-areas:"track buttons options" "track seek options"; gap:1px 14px; align-items:center;
   padding:12px clamp(14px,1.65vw,28px); min-width:0;
 }
-.player-collapsed .player { display:none }
+/* The rail keeps its natural height even when the available row is folded. */
+.player-slot { display:grid; grid-template-rows:minmax(0,1fr); align-items:start; min-width:0; z-index:31 }
+.player-collapsed .player-slot {
+  grid-template-rows:minmax(0,0fr); opacity:0; visibility:hidden; pointer-events:none; overflow:clip;
+}
+.deck-motion { --fold-time:.3s; --fold-ease:cubic-bezier(.22,.8,.3,1) }
+.deck-motion .layout { transition:padding-bottom var(--fold-time) var(--fold-ease) }
+.deck-motion #pr-status { transition:flex-basis var(--fold-time) var(--fold-ease),padding-top var(--fold-time) var(--fold-ease) }
+.deck-motion .player-slot {
+  transition:grid-template-rows var(--fold-time) var(--fold-ease),opacity .2s ease,visibility 0s;
+}
+.player-collapsed .deck-motion .player-slot { transition-delay:0s,0s,var(--fold-time) }
+.deck-motion .player-expand {
+  transition:transform .2s var(--fold-ease),opacity .14s ease,visibility 0s linear .14s;
+}
+.player-collapsed .deck-motion .player-expand { transition-delay:.1s,.1s,0s }
+.player-collapsed .player-expand:active { transform:scale(.94) }
 .track { grid-area:track; display:flex; align-items:center; gap:15px; min-width:0; cursor:pointer; border-radius:16px }
 #track-art { width:66px; border-radius:15px }
 .song-title { font-size:17px; line-height:1.5 }
@@ -87,7 +103,7 @@
   .volume input[type=range] { width:36px }
   #quick-mic { width:30px }
 }
-@media(max-width:699px) and (min-height:501px), (max-width:549px) {
+@media(max-width:699px) and (min-height:501px), (max-width:479px) {
   .player { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"track options" "seek seek" "buttons buttons"; padding:12px 15px 10px; gap:4px 2px; border-radius:var(--round) }
   #track-art { width:42px; border-radius:11px }
   .track { gap:9px }
@@ -115,7 +131,7 @@
   .player-main .icon-btn,#quick-mic { width:34px }
   .player-options .icon-btn { width:31px }
 }
-@media(max-height:500px) and (min-width:550px) {
+@media(max-height:500px) and (min-width:480px) {
   .player { padding:4px 8px; grid-template-areas:"track buttons options" "seek seek seek"; grid-template-columns:1fr 46% 1fr; border-radius:18px; gap:0 4px }
   #track-art { width:34px; border-radius:9px }
   .player .play-btn { height:38px; width:38px }

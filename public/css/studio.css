@@ -125,7 +125,12 @@ input::placeholder,textarea::placeholder { color:var(--muted); opacity:.9 }
 .pl-bar { padding:0 5px 12px; order:1; scrollbar-width:none }
 .pl-bar:has(> :only-child),.pl-bar:has(> :nth-child(2):last-child) { display:none }
 .pl-chip { background:transparent }
-.pl-tools { order:2; padding:0 4px 6px; flex-wrap:wrap }
+.pl-tools { order:2; padding:0 4px 10px; color:var(--text-2) }
+.pl-tools label { min-width:0; flex:1; white-space:nowrap; color:inherit; gap:6px }
+.pl-tools select { min-width:0; flex:1; height:36px; padding-inline:9px; color:var(--text); background:var(--shade) }
+#pl-deduplicate { flex:none; height:36px; padding:0 7px; background:var(--shade); font-size:12px }
+.pl-list-order { display:flex; align-items:center; justify-content:space-between; gap:10px; white-space:nowrap; font-weight:600 }
+.pl-list-order select { font-size:13px; font-weight:400; width:156px }
 .lib-list { order:3; flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:none }
 .lib-item {
   align-items:center; gap:12px; position:relative; padding:10px; margin-bottom:4px; min-height:68px;
@@ -175,7 +180,7 @@ input::placeholder,textarea::placeholder { color:var(--muted); opacity:.9 }
 .focus .sidebar,.focus .topbar,.focus .stage-tools > :not(.tools-group),.focus .tools-group > :not(#btn-focus) { display:none }
 body.focus { grid-template-rows:0 minmax(0,1fr) auto }
 .focus .layout { grid-row:2 }
-.focus .player { grid-row:3 }
+.focus .player-slot { grid-row:3 }
 .focus #btn-focus { position:absolute; right:0; top:10px; z-index:2 }
 @media(max-width:1040px) {
   :root { --top-h:74px; --sidebar-w:267px; --gutter:14px }
@@ -241,8 +246,6 @@ body.focus { grid-template-rows:0 minmax(0,1fr) auto }
   .app-tabs { width:auto; top:50%; bottom:auto; transform:translate(-50%,-50%) }
   .app-tabs button { height:31px }
   .stage-tools { height:38px }
-  .sidebar { overflow:auto }
-  .lib-list { min-height:120px }
 }
 @media(prefers-reduced-transparency:reduce) { .glass { background:var(--surface); backdrop-filter:none } }
 
@@ -265,7 +268,13 @@ body:not(.sidebar-open) .header-import { display:grid }
 .lib-item.expanded .lib-meta { font-size:11px }
 .pl-item { gap:4px }
 .pl-item-action { flex:none }
-.pl-item .lib-info { min-width:66px }
+.pl-item:has(.drag-handle) { display:grid; grid-template-columns:18px 39px minmax(0,1fr) repeat(2,28px) }
+.pl-item:has(.drag-handle) :is(.drag-handle,.cover,.lib-info) { grid-row:span 2 }
+.pl-item .pl-item-action { width:28px; height:30px }
+@media (max-height:650px) {
+  .sidebar { overflow:auto }
+  .lib-list { min-height:108px }
+}
 @media (hover:hover) {
   .lib-item:not(.pl-item):hover .drag-handle { opacity:.88; pointer-events:auto }
 }

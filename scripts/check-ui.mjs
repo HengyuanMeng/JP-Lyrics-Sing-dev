@@ -96,6 +96,9 @@ try {
     await checkTabs();
     const option = (key,value) => '#settings label:has([data-set="'+key+'"]'+(value?'[value="'+value+'"]':'')+')';
     const set = (key,value) => click(option(key,value));
+    const highlight = await page.locator('#settings .seg label span, #settings .chk').evaluateAll(els =>
+      els.map(el=>getComputedStyle(el).webkitTapHighlightColor));
+    assert.ok(highlight.length && highlight.every(color=>color==='rgba(0, 0, 0, 0)'),'设置触摸标签不应带系统蓝色高亮');
     const moving = await page.locator(option('wordStyle','box')).evaluate(label=>{
       label.click();
       return label.parentNode.querySelector('.lt-ind').getAnimations().map(a=>a.transitionProperty);
@@ -233,7 +236,37 @@ try {
     return card.classList.contains('flipped');
   });
   assert.ok(stable,'翻转时不应撑大练习页或引入滚动条');
+  const cardFits = async () => page.evaluate(()=>{
+    const find = s=>document.querySelector(s);
+    const view = find('#practice');
+    const card = find('#pr-card').getBoundingClientRect();
+    const review = find('#pr-review').getBoundingClientRect();
+    const back = find('#pr-back');
+    const height = card.height;
+    const fill = document.createElement('p');
+    fill.textContent = '练习卡片长篇释义与出处歌词。'.repeat(160);
+    back.append(fill);
+    back.scrollTop = 0;
+    const top = back.firstElementChild.getBoundingClientRect().top;
+    back.scrollTop = back.scrollHeight;
+    const ok = card.height > 60 && card.top >= find('.pr-toolbar').getBoundingClientRect().bottom
+      && card.bottom <= review.top && review.bottom <= view.getBoundingClientRect().bottom
+      && view.scrollHeight <= view.clientHeight + 1 && find('#pr-card').getBoundingClientRect().height === height
+      && top >= card.top && back.scrollTop > 0 && fill.getBoundingClientRect().bottom <= card.bottom + 1;
+    fill.remove();
+    return ok;
+  });
   await page.emulateMedia({reducedMotion:'reduce'});
+  for (const [w,h] of [[390,650],[764,610],[720,360]]) {
+    await check(w,h);
+    if (w>=700) await click('#btn-sidebar');
+    assert.ok(await cardFits(),w+'×'+h+' 练习页内容应在卡面内滚动');
+    await click('#btn-player-expand');
+    assert.ok(await cardFits(),w+'×'+h+' 展开播放条后应保留操作按钮');
+    await click('#btn-player-collapse');
+    if (w>=700) await click('#btn-sidebar');
+  }
+  console.log('✓ 内外屏与横屏下的固定卡面、长释义、播放器收放');
   await check(840,805);
   await click('#pr-next');
   await click('.app-tabs [data-app=lyrics]');
@@ -343,6 +376,8 @@ try {
   await check(390,844);
   await click('#btn-more');
   await click('#more-menu [data-cmd=playlist]');
+  await dismissPicker('#pl-list-sort');
+  await page.selectOption('#pl-list-sort','most');
   await page.fill('#pl-create-name','测试歌单');
   await click('#pl-create-form button');
   await page.waitForFunction(()=>document.querySelector('#pl-manage-list').innerText.includes('测试歌单'));
@@ -351,6 +386,14 @@ try {
   await page.waitForSelector('#dlg-playlist',{state:'hidden'});
   await click('#btn-sidebar');
   await dismissPicker('#pl-sort');
+  await page.selectOption('#pl-sort','artist');
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('jls-settings')).playlists.some(p=>p.sortMode==='artist'));
+  await click('#playlist-bar .pl-chip');
+  await page.waitForFunction(()=>document.querySelector('#pl-sort').value==='manual');
+  await page.selectOption('#pl-sort','title');
+  assert.equal(await page.locator('#lib-list .drag-handle').count(),0);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('jls-settings')).playlistListSort),'most');
+  await page.selectOption('#pl-sort','manual');
   await click('.sidebar [data-cmd=import]');
   await page.setInputFiles('#imp-files',{name:'测试.lrc',mimeType:'text/plain',buffer:Buffer.from('[00:01.00]テスト')});
   await dismissPicker('.imp-kind');
@@ -379,6 +422,19 @@ try {
         return side.inert === (getComputedStyle(side).visibility==='hidden');
       });
       assert.ok(animated,'曲库在内外屏均应有展开和收起动画');
+    }
+    for (const action of ['collapse','expand']) {
+      const ok = await phone.evaluate(async action=>{
+        const slot = document.querySelector('.player-slot');
+        const height = slot.offsetHeight;
+        document.querySelector('#btn-player-'+action).click();
+        const slide = slot.getAnimations().find(a=>a.transitionProperty==='grid-template-rows');
+        if (!slide) return false;
+        await slide.finished;
+        return height !== slot.offsetHeight && slot.inert === (action==='collapse')
+          && (slot.offsetHeight===0) === slot.inert;
+      },action);
+      assert.ok(ok,'播放器在内外屏均应有展开和收起动画');
     }
   }
   await phone.setViewportSize({width:390,height:844});

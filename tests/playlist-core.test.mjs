@@ -10,8 +10,56 @@ import {
   updatePlaylistTrack, buildImportPlan, classifyImportError, backoffDelay,
   mergePlaylists, compactPlaylistsForStorage, totalPlaylistTracks,
   createLocalPlaylist, addSongToPlaylist, addTrackToPlaylist, removePlaylistTrack, reorderPlaylistTracks,
-  deduplicatePlaylist, sortedPlaylistTracks,
+  deduplicatePlaylist, sortedPlaylistTracks, sortedPlaylists,
 } from '../public/js/playlist-core.js';
+
+test('歌单列表按名称、创建时间、更新和曲目数排序，过滤墓碑、保留原顺序', () => {
+  const docs = [
+    { id: 'a', name: '歌单10', createdAt: 10, updatedAt: 15, tracks: [] },
+    { id: 'x', deleted: true, name: '已移除', trackCount: 8 },
+    { id: 'b', name: '歌单2', createdAt: 30, updatedAt: 30, tracks: [{}, {}] },
+    { id: 'c', name: '歌单3', createdAt: 20, updatedAt: 50, trackCount: 1 },
+  ];
+  const order = mode => sortedPlaylists(docs, mode).map(p => p.id).join('');
+  assert.equal(order('name'), 'bca');
+  assert.equal(order('nameDesc'), 'acb');
+  assert.equal(order('newest'), 'bca');
+  assert.equal(order('oldest'), 'acb');
+  assert.equal(order('updated'), 'cba');
+  assert.equal(order('most'), 'bca');
+  assert.equal(order('fewest'), 'acb');
+  assert.equal(order('default'), 'abc');
+  assert.equal(docs[1].id, 'x');
+});
+
+test('歌曲排序保留手动顺序和移除下标。同名稳定，空白和时长未知始终排最后', () => {
+  const tracks = [
+    { title: 'Song 10', artist: 'A', album: 'B', duration: 0, addedOrder: 2 },
+    { title: 'Song 2', artist: ' ', album: 'C', duration: 120, addedOrder: 0 },
+    { title: 'Song 2', artist: 'B', album: 'A', duration: 20, addedOrder: 1 },
+  ];
+  const order = sortMode => sortedPlaylistTracks({ tracks, sortMode }).map(row => {
+    assert.equal(row.track, tracks[row.index]);
+    return row.index;
+  }).join('');
+  assert.equal(order('title'), '120');
+  assert.equal(order('artist'), '021');
+  assert.equal(order('album'), '201');
+  assert.equal(order('duration'), '210');
+  assert.equal(order('durationDesc'), '120');
+  assert.equal(order('newest'), '021');
+  assert.equal(order('added'), '120');
+  assert.equal(order('manual'), '012');
+  assert.equal(order('unknown'), '012');
+  assert.equal(tracks[0].title, 'Song 10');
+});
+
+test('曲库按歌曲创建时间排序，手动顺序及上次打开时间不影响添加时间', () => {
+  const tracks = [{createdAt: 10}, {createdAt: 0}, {createdAt: 25}, {createdAt: 5, lastOpenedAt: 100}];
+  const order = sortMode => sortedPlaylistTracks({tracks, sortMode}).map(r => r.index);
+  assert.deepEqual(order('newest'), [2, 0, 3, 1]);
+  assert.deepEqual(order('added'), [3, 0, 2, 1]);
+});
 
 const t = (id, status = 'pending', extra = {}) => ({
   id: String(id), index: Number(id), title: `歌${id}`, artist: '歌手', album: '', duration: 300000,

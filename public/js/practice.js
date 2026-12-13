@@ -242,7 +242,7 @@ function render(opts = {}) {
   $('#pr-wrong').disabled = ps.saving || !e;
   $('#pr-remove').disabled = ps.saving || !e;
   $('#pr-known').disabled = ps.saving || !e?.mistake;
-  $('#pr-wrong').textContent = e?.mistake ? `再次记不住（已错 ${e.mistakeCount || 1} 次）` : '记不住 · 加入错题本';
+  $('#pr-wrong').textContent = e?.mistake ? `记不住 · 已错 ${e.mistakeCount || 1} 次` : '记不住 · 加入错题本';
   updateProgress();
   if (!e) {
     front.replaceChildren();
@@ -317,7 +317,7 @@ function flipMs() {
 
 /**
    * 同步翻面状态。两面始终留在布局里（背面靠 3D 旋转的 backface-visibility 遮住，
-   * 什么时候收起交给 CSS 的 visibility 延迟），所以卡片高度恒取较高的一面、翻面不跳动；
+   * 什么时候收起交给 CSS 的 visibility 延迟），卡面共享剩余空间，各自独立滚动；
    * aria-hidden 跟着状态走，读屏软件只会读到当前这一面。
    * 连续快速点击时只改 .flipped，rotateY 过渡会从中途的角度平滑折返，不会错位。
  */
@@ -328,10 +328,11 @@ function applyFaces(card, front, back, animate) {
   back.setAttribute('aria-hidden', String(!want));
   front.inert = want;
   back.inert = !want;
-    if (!ms) card.classList.add('no-flip');
-    // 内容刚被 replaceChildren 重建，先让浏览器落一次样式，rotateY 的过渡才会真正播放
-    void card.offsetWidth;
-    card.classList.toggle('flipped', want);
+  if (!ms) card.classList.add('no-flip');
+  // 翻入的卡面从顶部开始，翻出的卡面保持原位置。
+  (want ? back : front).scrollTop = 0;
+  void card.offsetWidth;
+  card.classList.toggle('flipped', want);
   if (!ms) {
     void card.offsetWidth;
     card.classList.remove('no-flip');

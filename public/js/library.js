@@ -6,7 +6,7 @@ import { openSong, updateSongHeader } from './song.js';
 import { loadSongAudio } from './player.js';
 import { readTextFile } from './editor.js';
 import { cloudAudioReady, cacheSongAudio, cacheAllAudio, removeSongAudioCache } from './cloud.js';
-import { getActivePlaylist, sortedPlaylistTracks } from './playlist-core.js';
+import { getActivePlaylist, sortedPlaylistTracks, TRACK_SORT_MODES } from './playlist-core.js';
 import { openSongPlaylistPicker, setPlaylistSort, reorderPlaylist, removeTrackFromPlaylist, removePlaylistDuplicates } from './playlists.js';
 import { ensureTokenizer } from './analyzer.js';
 import { isStudy } from './studies.js';
@@ -88,17 +88,29 @@ function prependCover(item, song) {
   item.prepend(art);
 }
 
-/** 选中歌单时，按歌单原始顺序渲染（未导入项显示占位，点击可单首补导）。 */
-function renderPlaylistItems(list, playlist, q, lang) {
+// 旧歌单和压缩歌单可能缺少时长、标题等，只在显示时用本机数据补齐。
+function playlistView(playlist) {
   const bySourceId = new Map(state.songs
     .filter((s) => s.source === 'netease' && s.sourceId)
     .map((s) => [String(s.sourceId), s]));
   const byLocalId = new Map(state.songs.map((s) => [s.id, s]));
-  const tracks = (Array.isArray(playlist.tracks) ? playlist.tracks : []);
-  const rows = sortedPlaylistTracks(playlist, titleReadings).map(({ track: t, index }) => {
-    const linked = (t.localId && byLocalId.get(t.localId)) || bySourceId.get(String(t.id)) || null;
-    return { t, linked, index };
-  }).filter(({ t, linked }) => {
+  const tracks = Array.isArray(playlist.tracks) ? playlist.tracks : [];
+  const links = tracks.map(t => byLocalId.get(t.localId) || bySourceId.get(String(t.id)));
+  const display = tracks.map((t, index) => {
+    const song = links[index];
+    if (!song) return t;
+    return { ...t, title: t.title || song.title, artist: t.artist || song.artist,
+      album: t.album || song.album, duration: t.duration || (song.duration || 0) * 1000 };
+  });
+  return { ...playlist, tracks: display, links };
+}
+
+/** 排序只改变显示位置，移除和拖动始终使用歌单原始下标。 */
+function renderPlaylistItems(list, playlist, q, lang) {
+  const { tracks, links } = playlist;
+  const rows = sortedPlaylistTracks(playlist, titleReadings).map(({ track: t, index }) => (
+    { t, linked: links[index], index }
+  )).filter(({ t, linked }) => {
     const hay = `${t.title || ''} ${t.artist || ''} ${linked?.title || ''} ${linked?.artist || ''}`.toLowerCase();
     return (!q || hay.includes(q)) && (!lang || linked?.lang === lang);
   });
@@ -185,22 +197,18 @@ function renderLibrary() {
   const lang = $('#lib-lang')?.value || '';
   const list = $('#lib-list');
   const playlist = getActivePlaylist(state.settings);
-  const tools = $('#playlist-tools');
-  tools.hidden = !playlist;
-  if (playlist) {
-    $('#pl-sort').value = playlist.sortMode || 'manual';
-    if (playlist.sortMode === 'reading' && !readingFailed && !readingTask
-        && (playlist.tracks || []).some((t) => t.title && !titleReadings.has(t.title))) {
-      readingTask = prepareTitleReadings(playlist).then(() => renderLibrary()).catch((err) => {
-        readingFailed = true;
-        toast('读音词典加载失败，暂按歌名排序：' + err.message, { error: true });
-        renderLibrary();
-      }).finally(() => { readingTask = null; });
-    }
+  const source = playlist ? playlistView(playlist) : { tracks: state.songs, sortMode: state.settings.librarySort };
+  const mode = TRACK_SORT_MODES.includes(source.sortMode) ? source.sortMode : 'manual';
+  $('#pl-sort').value = mode;
+  $('#pl-deduplicate').hidden = !playlist;
+  if (mode === 'reading' && !readingFailed && !readingTask
+      && (source.tracks || []).some((t) => t.title && !titleReadings.has(t.title))) {
+    readingTask = prepareTitleReadings(source).catch((err) => {
+      readingFailed = true;
+      toast('读音词典加载失败，暂按歌名排序：' + err.message, { error: true });
+    }).finally(() => { readingTask = null; renderLibrary(); });
   }
-  const items = state.songs.filter(s => (!q || `${s.title} ${s.artist} ${s.album}`.toLowerCase().includes(q))
-    && (!lang || s.lang === lang));
-  const count = playlist ? (Array.isArray(playlist.tracks) ? playlist.tracks.length : 0) : state.songs.length;
+  const count = source.tracks.length;
   const countEl = $('#lib-count');
   countEl.textContent = String(count);
   if (lastLibCount !== null && count > lastLibCount) pulseCount(countEl);
@@ -208,9 +216,12 @@ function renderLibrary() {
   renderCacheSummary();
   list.classList.toggle('filtering', !!(q || lang));
   if (playlist) {
-    renderPlaylistItems(list, playlist, q, lang);
+    renderPlaylistItems(list, source, q, lang);
     return;
   }
+  const songs = mode === 'manual' ? state.songs : sortedPlaylistTracks(source, titleReadings).map(row => row.track);
+  const items = songs.filter(s => (!q || `${s.title} ${s.artist} ${s.album}`.toLowerCase().includes(q))
+    && (!lang || s.lang === lang));
   if (!items.length) {
     list.replaceChildren(h('div', { class: 'lib-empty muted', text: state.songs.length ? '没有匹配的歌曲' : '曲库为空。导入本地歌曲或联网搜索歌词后会保存在这里。' }));
     return;
@@ -245,7 +256,7 @@ function renderLibrary() {
     add.addEventListener('click', (e) => { e.stopPropagation(); openSongPlaylistPicker(s); });
     item.insertBefore(add, item.querySelector('.lib-del'));
     const handle = h('span', { class: 'drag-handle', title: (q || lang) ? '筛选时不能排序' : '拖动排序（登录云同步后所有设备一致）', 'aria-label': '拖动排序', html: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>' });
-    item.prepend(handle);
+    if (mode === 'manual') item.prepend(handle);
     const open = async () => {
       if (await openSong(s.id)) bus.emit('app:mode','lyrics');
     };
@@ -350,7 +361,8 @@ let drag = null;
 
 function startDrag(e, item) {
   const playlist = getActivePlaylist(state.settings);
-  if (playlist && playlist.sortMode && playlist.sortMode !== 'manual') { toast('请先切换到手动顺序'); return; }
+  const mode = playlist ? playlist.sortMode : state.settings.librarySort;
+  if (mode && mode !== 'manual') { toast('请先切换到手动顺序'); return; }
   if ($('#lib-filter').value.trim() || ($('#lib-lang')?.value || '')) { toast('请先清空筛选再拖动排序'); return; }
   e.preventDefault();
   const list = $('#lib-list');
@@ -730,13 +742,17 @@ export function initLibrary() {
   $('#lib-lang').addEventListener('change', renderLibrary);
   $('#pl-sort').addEventListener('change', async (e) => {
     const playlist = getActivePlaylist(state.settings);
-    if (!playlist) return;
+    const mode = e.target.value;
     try {
-      if (e.target.value === 'reading') {
-        readingFailed = false;
-        await prepareTitleReadings(playlist);
+      if (mode === 'reading') readingFailed = false;
+      if (playlist) {
+        await setPlaylistSort(playlist.id, mode);
+      } else {
+        await api.saveSettings({ librarySort: mode });
+        state.settings.librarySort = mode;
+        renderLibrary();
       }
-      await setPlaylistSort(playlist.id, e.target.value);
+      $('#lib-list').scrollTop = 0;
     } catch (err) {
       toast('排序设置失败：' + err.message, { error: true });
       renderLibrary();

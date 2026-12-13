@@ -46,6 +46,32 @@ export function visiblePlaylists(playlists) {
   return (Array.isArray(playlists) ? playlists : []).filter((p) => p && p.id && !p.deleted);
 }
 
+const byName = new Intl.Collator('zh-Hans', { numeric: true, sensitivity: 'base' });
+const byReading = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
+
+// 仅对筛选后的副本排序。相同值保持原顺序，未知时长和空白元数据始终放在末尾。
+function compareValues(a, b, direction, collator) {
+  if (a == null || a === '') return b == null || b === '' ? 0 : 1;
+  if (b == null || b === '') return -1;
+  return direction * (collator ? collator.compare(a, b) : a - b);
+}
+
+export function sortedPlaylists(playlists, mode) {
+  const list = visiblePlaylists(playlists);
+  const count = p => p.tracks?.length ?? num(p.trackCount);
+  switch (mode) {
+    case 'name': case 'nameDesc':
+      return list.sort((a, b) => compareValues(str(a.name).trim(), str(b.name).trim(), mode === 'name' ? 1 : -1, byName));
+    case 'newest': case 'oldest': case 'updated': {
+      const field = mode === 'updated' ? 'updatedAt' : 'createdAt';
+      return list.sort((a, b) => compareValues(num(a[field]) || null, num(b[field]) || null, mode === 'oldest' ? 1 : -1));
+    }
+    case 'most': case 'fewest':
+      return list.sort((a, b) => (count(a) - count(b)) * (mode === 'most' ? -1 : 1));
+    default: return list;
+  }
+}
+
 export function getActivePlaylist(settings) {
   const id = str(settings?.activePlaylistId);
   if (!id) return null;
@@ -350,17 +376,29 @@ export function deduplicatePlaylist(doc, songs = []) {
   return unique.length === tracks.length ? doc : editedTracks(doc, unique, [...removed]);
 }
 
+export const TRACK_SORT_MODES = ['manual', 'newest', 'added', 'title', 'reading', 'artist', 'album', 'duration', 'durationDesc'];
+
 export function sortedPlaylistTracks(doc, readings = new Map()) {
-  const tracks = (Array.isArray(doc?.tracks) ? doc.tracks : []).map((track, index) => ({ track, index }));
-  if (doc?.sortMode === 'added') {
-    tracks.sort((a, b) => (Number.isFinite(a.track.addedOrder) ? a.track.addedOrder : a.index)
-      - (Number.isFinite(b.track.addedOrder) ? b.track.addedOrder : b.index) || a.index - b.index);
-  } else if (doc?.sortMode === 'reading') {
-    const collator = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
-    tracks.sort((a, b) => collator.compare(readings.get(a.track.title) || a.track.title || '',
-      readings.get(b.track.title) || b.track.title || '') || a.index - b.index);
-  }
-  return tracks;
+  const mode = doc?.sortMode;
+  const tracks = Array.isArray(doc?.tracks) ? doc.tracks : [];
+  const rows = tracks.map((track, index) => ({ track, index }));
+  if (!TRACK_SORT_MODES.includes(mode) || mode === 'manual') return rows;
+  const direction = mode === 'newest' || mode === 'durationDesc' ? -1 : 1;
+  const numeric = ['newest', 'added', 'duration', 'durationDesc'].includes(mode);
+  const collator = numeric ? null : mode === 'reading' ? byReading : byName;
+  const keys = tracks.map((track, index) => {
+    switch (mode) {
+      case 'added': case 'newest':
+        // 歌单记录添加序号，曲库记录建档时间。旧歌单没有序号时按原位置兜底。
+        return Number.isFinite(track.addedOrder) ? track.addedOrder
+          : 'createdAt' in track ? num(track.createdAt) || null : index;
+      case 'duration': case 'durationDesc':
+        return num(track.duration) > 0 ? num(track.duration) : null;
+      case 'reading': return str(readings.get(track.title) || track.title).trim();
+      default: return str(track[mode]).trim();
+    }
+  });
+  return rows.sort((a, b) => compareValues(keys[a.index], keys[b.index], direction, collator) || a.index - b.index);
 }
 
 /**

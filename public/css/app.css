@@ -425,7 +425,7 @@ body[data-app="practice"] .practice { display: block; }
 }
 .pr-card:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
 /* 3D 翻面（借鉴 Animation Handbook 的 flip-card-3d，MIT，见 THIRD-PARTY-NOTICES.md）：
-   两面叠在同一个网格单元里 → 卡片高度恒取较高的一面，翻面时不跳动；
+   两面叠在同一个固定的网格单元里，超长内容在各自的卡面内滚动；
    背面预先 rotateY(180deg)，两面都 backface-visibility:hidden，转到背面时正面自然被遮住。 */
 .pr-inner {
   display: grid; grid-template-areas: 'face'; transform-style: preserve-3d;
@@ -481,10 +481,11 @@ body[data-app="practice"] .practice { display: block; }
   position: fixed; right: 14px; bottom: calc(var(--player-safe) + 12px); z-index: 45;
   width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--border-strong);
   background: var(--surface); color: var(--text-2); box-shadow: var(--shadow);
-  display: none; place-items: center; cursor: pointer;
+  display: grid; place-items: center; cursor: pointer;
+  visibility: hidden; opacity: 0; transform: translateY(10px) scale(.84);
 }
 .player-expand svg { width: 18px; height: 18px; }
-:root.player-collapsed .player-expand { display: grid; }
+:root.player-collapsed .player-expand { visibility: visible; opacity: 1; transform: none; }
 :root.player-collapsed .tapbar { bottom: calc(var(--player-safe) + 10px); }
 :root.player-collapsed .word-toolbar { bottom: calc(var(--player-safe) + 10px); }
 :root.player-collapsed .toast { bottom: calc(var(--player-safe) + 16px); }

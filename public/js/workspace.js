@@ -36,7 +36,8 @@ export function toggleSidebar(force, { remember = true } = {}) {
   }
   $('#btn-sidebar').setAttribute('aria-expanded', String(open));
   const modal = open && onSmallDisplay();
-  for (const el of $$('.main,.topbar,.player,.player-expand')) el.inert = modal;
+  for (const el of $$('.main,.topbar,.player')) el.inert = modal;
+  $('#btn-player-expand').inert = modal || !document.documentElement.classList.contains('player-collapsed');
   if (modal) $('#lib-close').focus({ preventScroll: true });
 }
 
@@ -79,8 +80,11 @@ export function setAppMode(mode) {
   if (mode === 'vocab') openVocab().catch(error => toast('单词本加载失败：' + error.message, { error:true }));
 }
 
-function syncDeck() {
+function syncDeck(animate = false) {
   const collapsed = state.appMode === 'practice' ? !practiceOverride : folded;
+  document.body.classList.toggle('deck-motion', animate && motionEnabled({ setting: state.settings.motion, reduce: prefersReducedMotion() }));
+  $('.player-slot').inert = collapsed;
+  $('#btn-player-expand').inert = !collapsed;
   document.documentElement.classList.toggle('player-collapsed', collapsed);
   if (collapsed) setOptions(false);
 }
@@ -92,7 +96,8 @@ function foldDeck(next) {
     try { localStorage.setItem('jls-player-collapsed', next ? '1' : '0'); }
     catch { toast('无法保存播放条偏好'); }
   }
-  syncDeck();
+  syncDeck(true);
+  $(next ? '#btn-player-expand' : '#btn-player-collapse').focus({ preventScroll:true });
 }
 
 function setOptions(open) {
@@ -119,7 +124,7 @@ function initDeck() {
   document.addEventListener('pointerdown', e => {
     if (!e.target.closest('#audio-options,#btn-player-ellipsis')) setOptions(false);
   });
-  const compact = matchMedia('(max-width:699px) and (min-height:501px), (max-width:549px), (max-height:500px) and (max-width:815px)');
+  const compact = matchMedia('(max-width:699px), (max-height:500px) and (max-width:815px)');
   const arrangeVolume = () => {
     const volume = $('.volume');
     if (compact.matches) $('#audio-options').prepend(volume);

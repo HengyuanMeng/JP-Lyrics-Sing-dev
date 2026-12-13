@@ -64,6 +64,8 @@ body:not([data-app=lyrics]) :is(.selbar,.tapbar,.word-toolbar) { display:none }
 .popover,.dlg,.word-toolbar,.tapbar { border-radius:var(--menu-radius); border-color:var(--rim); background:color-mix(in srgb,var(--surface) 95%,transparent); backdrop-filter:blur(24px); box-shadow:var(--shadow) }
 .popover { max-width:calc(100vw - 16px); max-height:calc(100dvh - var(--top-h) - 12px); overflow:auto }
 .popover.settings { padding:18px; width:min(390px,calc(100vw - 16px)); gap:16px; grid-template-columns:minmax(0,1fr) }
+#settings { -webkit-tap-highlight-color:transparent }
+#settings :is(.seg,.chk) { -webkit-user-select:none; user-select:none; touch-action:manipulation }
 .set-group { min-width:0; grid-template-columns:minmax(0,1fr); gap:10px }
 .set-group + .set-group { border-top:1px solid var(--border); padding-top:14px }
 .set-label { font-size:14px }
@@ -74,7 +76,7 @@ body:not([data-app=lyrics]) :is(.selbar,.tapbar,.word-toolbar) { display:none }
   border-radius:var(--control-radius); padding:3px 6px; white-space:normal;
   transition:color .18s,background .18s,transform .18s;
 }
-#settings .seg label:hover span { color:var(--accent) }
+@media (hover:hover) { #settings .seg label:hover span { color:var(--accent) } }
 #settings .seg label:active span { transform:scale(.96) }
 .romaji-annotation #settings .kana-script { display:none }
 #settings .chips { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px }
@@ -157,9 +159,15 @@ body:not([data-app=lyrics]) :is(.selbar,.tapbar,.word-toolbar) { display:none }
 #practice .pr-face { background:var(--panel); border:1px solid var(--rim); backdrop-filter:blur(26px); border-radius:var(--round) }
 #practice .pr-word { font-size:clamp(40px,8cqw,84px); overflow-wrap:anywhere }
 .pr-review { justify-content:center; gap:6px }
-.pr-review .btn { background:var(--surface); border:1px solid var(--border) }
+.pr-review .btn { background:var(--surface); border:1px solid var(--border); height:40px; justify-content:center }
 #pr-wrong { color:var(--accent-ink); background:var(--accent) }
 .pr-toolbar .select { max-width:min(100%,215px) }
+#pr-progress { min-width:0; overflow:hidden; text-overflow:ellipsis }
+@container(min-width:691px) {
+  .pr-toolbar { flex-wrap:nowrap }
+  #pr-voice { flex:1 1 130px }
+  .pr-spacer { flex:1 0 0 }
+}
 #vb-filter { flex:1 1 184px }
 .vb-toolbar .btn { background:var(--shade); font-size:13px; padding:0 10px; border-color:var(--border) }
 @container(max-width:620px) {
@@ -178,7 +186,8 @@ body:not([data-app=lyrics]) :is(.selbar,.tapbar,.word-toolbar) { display:none }
   .pr-toolbar .select { flex:1 1 110px; max-width:55%; font-size:13px }
   #vb-filter { min-width:0; flex:1 1 140px }
   .vb-toolbar .input { font-size:12px; width:auto; max-width:100% }
-  #pr-review .btn { height:39px; font-size:12px; padding:0 8px; flex:1 1 42%; justify-content:center }
+  #pr-review { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #pr-review .btn { height:39px; font-size:12px; padding:0 5px; white-space:normal; line-height:1.25 }
   .vb-row { padding:12px }
   .vb-head { flex-wrap:wrap }
   .empty-card { margin:20px auto; padding:16px }
@@ -237,6 +246,40 @@ body:not([data-app=lyrics]) :is(.selbar,.tapbar,.word-toolbar) { display:none }
 @container(max-width:380px) {
   .pr-toolbar .select { font-size:12px; padding:4px 6px }
   .pr-toolbar .btn { padding:0 5px }
+}
+@media (max-height:690px) and (max-width:699px), (max-height:550px) {
+  .pr-toolbar { padding:5px 8px; margin-bottom:7px; gap:5px }
+  .pr-toolbar .select { min-height:34px; height:34px }
+  #pr-review { padding-top:7px }
+  #pr-review .btn { height:34px; font-size:12px; padding-inline:5px }
+  #practice .pr-face { padding:12px; gap:7px }
+  #practice .pr-front > .pr-say { top:8px; right:10px }
+  #practice .pr-word { font-size:clamp(28px,13cqh,46px); max-width:calc(100% - 76px) }
+  #pr-status { flex-basis:22px; padding-top:2px }
+  @container(min-width:350px) {
+    #pr-review { display:flex; flex-wrap:nowrap }
+    #pr-review .btn { flex:0 1 auto; min-width:0 }
+  }
+}
+@container(max-height:300px) {
+  #practice .pr-hint { display:none }
+  #practice .pr-front { padding-block:6px }
+  #practice .pr-toolbar { padding-block:3px; gap:4px; margin-bottom:5px }
+  #practice #pr-review { padding-top:5px; gap:4px }
+}
+@container(max-height:360px) and (min-width:470px) and (max-width:690px) {
+  .pr-toolbar { grid-template-columns:100px minmax(0,1fr) minmax(96px,1fr) auto auto auto }
+  #pr-progress { grid-column:auto; text-align:left }
+  .pr-toolbar .select { padding-inline:6px; font-size:12px }
+}
+@container(max-height:245px) {
+  :root:not(.player-collapsed) #practice #pr-status:not(.error) { flex-basis:0; padding:0; overflow:hidden }
+  #practice #pr-review { display:flex; flex-wrap:nowrap }
+  #practice #pr-review .btn { min-width:0; padding-inline:2px; flex:1 1 auto; font-size:11px }
+}
+@container(max-height:235px) and (max-width:469px) {
+  #practice .pr-toolbar { grid-template-columns:repeat(2,minmax(0,1fr)) auto auto auto; gap:2px 4px }
+  #pr-progress { grid-column:1/-1; grid-row:2; text-align:center }
 }
 
 #wt-range[aria-pressed=true] { color:var(--accent); border-color:var(--accent); background:var(--accent-soft) }

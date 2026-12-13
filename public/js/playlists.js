@@ -11,7 +11,7 @@ import { state } from './state.js';
 import { api } from './api.js';
 import { beginBulkImport, endBulkImport } from './cloud.js';
 import {
-  PLAYLIST_LIMITS, parsePlaylistInput, visiblePlaylists, getActivePlaylist,
+  PLAYLIST_LIMITS, TRACK_SORT_MODES, parsePlaylistInput, sortedPlaylists, getActivePlaylist,
   makePlaylistFromDetail, applyTrackMeta, missingMetaIds, playlistImportStats,
   updatePlaylistTrack, buildImportPlan, classifyImportError, backoffDelay,
   withImportState, compactPlaylistsForStorage, totalPlaylistTracks,
@@ -84,6 +84,10 @@ async function setActivePlaylist(id) {
 
 // ---------------------------------------------------------------- 歌单条 / 进度条
 
+function orderedPlaylists() {
+  return sortedPlaylists(docs, state.settings.playlistListSort);
+}
+
 export function renderPlaylistBar() {
   const bar = $('#playlist-bar');
   if (!bar) return;
@@ -93,7 +97,7 @@ export function renderPlaylistBar() {
     title: '显示全部曲库',
     onclick: () => { void setActivePlaylist('').catch(() => {}); },
   });
-  const chips = visiblePlaylists(docs).map((p) => {
+  const chips = orderedPlaylists().map((p) => {
     const st = playlistImportStats(p);
     const chip = h('button', {
       type: 'button',
@@ -111,6 +115,12 @@ export function renderPlaylistBar() {
     onclick: () => openPlaylistDialog('link'),
   });
   bar.replaceChildren(all, ...chips, add);
+  const active = bar.querySelector('.active');
+  if (active && bar.scrollWidth > bar.clientWidth) {
+    const left = active.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+    if (left < 0 || left + active.offsetWidth > bar.clientWidth)
+      bar.scrollLeft += left - (bar.clientWidth - active.offsetWidth) / 2;
+  }
 }
 
 function renderProgress() {
@@ -308,7 +318,7 @@ async function editPlaylist(id, edit) {
 }
 
 export async function setPlaylistSort(id, sortMode) {
-  if (!['manual', 'reading', 'added'].includes(sortMode)) throw new Error('无效的排序方式');
+  if (!TRACK_SORT_MODES.includes(sortMode)) throw new Error('无效的排序方式');
   await editPlaylist(id, (doc) => ({ ...doc, sortMode, updatedAt: Math.max(Date.now(), Number(doc.updatedAt) + 1) }));
 }
 
@@ -333,7 +343,7 @@ export async function removePlaylistDuplicates(id) {
 export function openSongPlaylistPicker(song, track = null) {
   const dlg = $('#dlg-playlist-picker');
   const list = $('#pl-picker-list');
-  const playlists = visiblePlaylists(docs);
+  const playlists = orderedPlaylists();
   $('#pl-picker-title').textContent = `添加「${song?.title || track?.title || '未命名'}」到歌单`;
   list.replaceChildren(...playlists.map((doc) => {
     const exists = (doc.tracks || []).some((item) => song
@@ -438,7 +448,8 @@ function managementRow(doc) {
 export function renderManage() {
   const box = $('#pl-manage-list');
   if (!box) return;
-  const list = visiblePlaylists(docs);
+  $('#pl-list-sort').value = state.settings.playlistListSort || 'default';
+  const list = orderedPlaylists();
   if (!list.length) {
     box.replaceChildren(h('div', { class: 'muted pad', text: '还没有歌单。可新建歌单，或添加网易云公开歌单。' }));
     return;
@@ -545,6 +556,19 @@ export function initPlaylists() {
     t.addEventListener('click', () => switchTab(t.dataset.plTab || 'link'));
   });
   $('#pl-close').addEventListener('click', () => $('#dlg-playlist').close());
+  $('#pl-list-sort').addEventListener('change', async e => {
+    const playlistListSort = e.target.value;
+    try {
+      await api.saveSettings({ playlistListSort });
+      state.settings.playlistListSort = playlistListSort;
+      renderPlaylistBar();
+      renderManage();
+      $('#pl-manage-list').scrollTop = 0;
+    } catch (err) {
+      e.target.value = state.settings.playlistListSort;
+      toast('歌单排序保存失败：' + err.message, { error: true });
+    }
+  });
   $('#pl-link-form').addEventListener('submit', (e) => { e.preventDefault(); void addByLink(); });
   $('#pl-search-form').addEventListener('submit', (e) => { e.preventDefault(); void doPlaylistSearch(); });
   $('#pl-create-form').addEventListener('submit', async (e) => {
@@ -573,6 +597,7 @@ export function initPlaylists() {
   bus.on('cloud:config-applied', ({ config } = {}) => {
     // 直接用事件里的配置，不依赖监听器注册顺序（main.js 的 Object.assign 可能更晚执行）
     if (running) return;
+    if (config?.playlistListSort) state.settings.playlistListSort = config.playlistListSort;
     if (config && Array.isArray(config.playlists)) {
       docs = config.playlists.map((d) => ({ ...d }));
       state.settings.playlists = docs;
