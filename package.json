@@ -8,6 +8,7 @@
     "start": "node scripts/preview.mjs",
     "test": "node --test",
     "test:ui": "node scripts/check-ui.mjs",
+    "test:study": "node scripts/check-study.mjs",
     "test:upgrade": "node scripts/check-upgrade.mjs"
   },
   "devDependencies": {

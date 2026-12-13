@@ -5,7 +5,7 @@
 import { $, h, escapeHTML, toast, bus, debounce, downloadText } from './util.js';
 import { state } from './state.js';
 import { api } from './api.js';
-import { toHiragana, toKatakana } from './kana.js';
+import { toHiragana, toKatakana, kanaToRomaji } from './kana.js';
 import { wordFuriganaHTML, hiraReadHTML, kataReadText } from './word-card.js';
 import { baseFormOf, ensureTokenizer, isReady } from './analyzer.js';
 import { mountWordRows, releaseWordRows } from './vocab-window.js';
@@ -53,15 +53,21 @@ function scopeSongId() {
   return vs.scope === 'song' ? state.song?.id : 'all';
 }
 
-export async function openVocab() {
+export async function openVocab(scope) {
+  if (scope) {
+    vs.scope = scope;
+    $('#vb-filter').value = '';
+  }
   if (vs.scope === 'song' && !state.song) vs.scope = 'all';
   await syncVocabScopes();
   if (state.appMode !== 'vocab') return;
   $('#vb-scope').value = vs.scope;
+  if (!$('#vb-scope').value) $('#vb-scope').value = vs.scope = 'all';
   await loadVocab();
 }
 
 async function loadVocab() {
+  $('#vb-train').hidden = vs.scope === 'excluded';
   const loadId = ++vs.loadId;
   vs.controller?.abort();
   vs.controller = new AbortController();
@@ -430,7 +436,51 @@ function exportCsv() {
   downloadText(name, csv, 'text/csv;charset=utf-8');
 }
 
+function initAddWord() {
+  const dlg = $('#dlg-study-word');
+  const form = dlg.querySelector('form');
+  const status = dlg.querySelector('[role=status]');
+  const submit = form.querySelector('[type=submit]');
+  const message = status.textContent;
+  $('#vb-add').onclick = () => {
+    form.reset();
+    status.textContent = message;
+    dlg.showModal();
+    form.elements.surface.focus();
+  };
+  for (const button of dlg.querySelectorAll('[type=button]')) button.onclick = () => dlg.close();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const surface = form.elements.surface.value.trim();
+    const kana = toHiragana(form.elements.kana.value.trim() || surface);
+    const meaning = form.elements.meaning.value.trim();
+    if (!/[ぁ-ヿ㐀-鿿々]/u.test(surface) || !meaning) {
+      status.textContent = '请填写日语单词和中文释义。';
+      return;
+    }
+    if (!/^[ぁ-ゖー・　 ]+$/u.test(kana)) {
+      status.textContent = '请用平假名或片假名填写读音。';
+      return;
+    }
+    submit.disabled = true;
+    try {
+      const old = (await api.settings()).vocabNotes[surface];
+      if (old?.excluded) throw new Error('词条已移除，请在「已移除的词」中恢复。');
+      if (old?.meaning && old.meaning !== meaning) throw new Error('已有释义「'+old.meaning+'」，可在单词本中编辑该词。');
+      await api.saveVocabNotes([{surface, kana, meaning, romaji:kanaToRomaji(kana), starred:true, source:'user'}]);
+      dlg.close();
+      $('#vb-filter').value = surface;
+      $('#vb-scope').value = 'starred';
+      $('#vb-scope').dispatchEvent(new Event('change'));
+      toast('已收藏「'+surface+'」');
+    } catch (error) { status.textContent = error.message; }
+    finally { submit.disabled = false; }
+  };
+}
+
 export function initVocab() {
+  initAddWord();
   const tools = $('.vb-tools');
   document.addEventListener('click', e => {
     if (!tools.contains(e.target) || e.target.closest('.vb-actions button')) tools.open = false;

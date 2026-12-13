@@ -204,6 +204,8 @@ try {
   await click('button[data-source=audio]');
   await click('#btn-player-ellipsis');
   console.log('✓ 视口边界、阅读、行编辑、撤销、专注与音源切换');
+  await click('.app-tabs [data-app=learn]');
+  await page.waitForSelector('.s-hero');
   await click('.app-tabs [data-app=vocab]');
   await page.waitForSelector('.vb-row');
   await check(360,800);
@@ -259,17 +261,16 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'});
   for (const [w,h] of [[390,650],[764,610],[720,360]]) {
     await check(w,h);
-    if (w>=700) await click('#btn-sidebar');
+    assert.ok(!await page.isVisible('#library'),'学习页独占主区域');
     assert.ok(await cardFits(),w+'×'+h+' 练习页内容应在卡面内滚动');
     await click('#btn-player-expand');
     assert.ok(await cardFits(),w+'×'+h+' 展开播放条后应保留操作按钮');
     await click('#btn-player-collapse');
-    if (w>=700) await click('#btn-sidebar');
   }
   console.log('✓ 内外屏与横屏下的固定卡面、长释义、播放器收放');
   await check(840,805);
   await click('#pr-next');
-  await click('.app-tabs [data-app=lyrics]');
+  await click('#study-back');
   assert.ok(await page.isVisible('.player'));
   await choose('studio-2');
   await page.waitForSelector('.lang-en .ipa-line');
@@ -444,6 +445,7 @@ try {
     for (let i=0;i<3000;i++) notes['単語'+i] = {kana:'たんご',starred:true};
     await api.saveSettings({vocabNotes:notes});
   });
+  await phone.tap('.app-tabs [data-app=learn]');
   await phone.tap('.app-tabs [data-app=vocab]');
   await phone.waitForSelector('.vb-row');
   const worker = phone.waitForEvent('worker', w=>w.url().endsWith('/vocab-worker.js'));
@@ -459,7 +461,7 @@ try {
   await phone.waitForFunction(()=>document.querySelector('#vb-count').textContent.startsWith('1 '));
   assert.equal(await last.inputValue(),'末尾测试');
   await phone.waitForFunction(()=>JSON.parse(localStorage.getItem('jls-settings')).vocabNotes['単語2999'].meaning==='末尾测试');
-  await phone.tap('.app-tabs [data-app=lyrics]');
+  await phone.tap('#study-back');
   assert.equal(await phone.locator('.vb-row').count(),0);
   assert.deepEqual(errors,[]);
   console.log('✓ 内外屏曲库动画、三千个收藏词的后台统计、滚动、搜索及编辑保存');

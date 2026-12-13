@@ -15,10 +15,12 @@
   <link rel="stylesheet" href="css/pickers.css" />
   <!-- Optional DawnUI controls · PolyForm Noncommercial 1.0.0, see lib/dawnui/LICENSE.md -->
   <link rel="stylesheet" href="lib/dawnui/controls.css" />
+  <link rel="stylesheet" href="css/study.css" />
   <script type="module" src="lib/dawnui/controls.js"></script>
 </head>
 <body data-app="lyrics" data-source="audio">
 <header class="topbar">
+  <button type="button" id="study-back" class="btn ghost" data-app="lyrics" aria-label="返回歌词跟唱"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>歌词跟唱</button>
   <div class="brand">
     <button id="btn-sidebar" class="icon-btn" type="button" title="曲库" aria-label="切换曲库" aria-controls="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M9 4v16"/></svg></button>
     <img src="art/mark.svg" width="38" height="38" alt="" />
@@ -26,10 +28,14 @@
   </div>
   <nav class="app-tabs glass" aria-label="学习模式">
     <button type="button" data-app="lyrics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17V5l12-2v12M9 9l12-2M9 17a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0M21 15a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0"/></svg>歌词</button>
+    <button type="button" data-app="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7"/></svg><span class="learn-link">日语学习</span><span class="learn-today">今日</span></button>
     <button type="button" data-app="vocab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>单词本</button>
     <button type="button" data-app="practice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h15v12H2zM19 7l3 1-2 11M7 10h5m-5 4h3"/></svg>练习</button>
+    <button type="button" data-app="kana"><span class="nav-glyph" lang="ja">あ</span>五十音</button>
+    <button type="button" data-app="grammar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="15" height="18" rx="3"/><path d="M3 8h4M3 16h4M11 8h5m-5 4h5m-5 4h3"/></svg>语法</button>
   </nav>
   <div class="top-actions">
+    <button class="icon-btn" type="button" id="study-plan" title="学习计划" aria-label="学习计划"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></button>
     <button class="icon-btn header-import" type="button" data-cmd="import" title="导入歌曲" aria-label="导入歌曲"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button>
     <button class="icon-btn" type="button" data-cmd="search" title="联网搜索歌词" aria-label="联网搜索歌词"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6"/></svg></button>
     <button id="btn-theme" class="icon-btn" type="button" title="选择主题" aria-label="选择主题">
@@ -262,6 +268,7 @@
     </div>
 
     <section id="lyrics" class="lyrics" tabindex="0" aria-label="歌词"></section>
+    <section id="study" tabindex="-1" aria-label="日语学习" hidden></section>
 
     <section id="practice" class="practice" aria-label="卡片练习">
       <div class="pr-toolbar">
@@ -278,7 +285,7 @@
         <button id="pr-restart" class="btn ghost" type="button" title="重新洗牌，按出现频率重新抽题">重抽</button>
       </div>
       <div class="pr-stage">
-        <div id="pr-card" class="pr-card" tabindex="0" role="button" aria-label="练习卡片，点击翻面">
+        <div id="pr-card" class="pr-card" tabindex="0" role="button" aria-label="练习卡片，点击翻面" hidden>
                   <div id="pr-inner" class="pr-inner">
                     <div id="pr-front" class="pr-face pr-front"></div>
                     <div id="pr-back" class="pr-face pr-back"></div>
@@ -319,11 +326,47 @@
           </div>
         </details>
       </div>
-      <div class="vb-meta"><span id="vb-count" class="muted small"></span><span id="vb-status" class="muted small"></span></div>
+      <div class="vb-meta">
+        <span id="vb-count" class="muted small"></span><span id="vb-status" class="muted small"></span>
+        <div class="vb-shortcuts">
+          <button class="btn small" type="button" id="vb-add">＋ 添加单词</button>
+          <button class="btn small" type="button" id="vb-train">练习此范围</button>
+        </div>
+      </div>
       <div id="vb-list" class="vb-list"></div>
     </section>
   </main>
 </div>
+
+<dialog class="dlg" id="dlg-study-word" aria-labelledby="study-word-title">
+  <form>
+    <div class="dlg-head"><h3 id="study-word-title">添加日语单词</h3><button class="icon-btn" type="button" aria-label="关闭">×</button></div>
+    <div class="dlg-body">
+      <label class="field">单词<input class="input" name="surface" required maxlength="60" placeholder="例　飛行機" lang="ja" autocomplete="off" /></label>
+      <label class="field">假名读音<input class="input" name="kana" maxlength="100" placeholder="例　ひこうき" lang="ja" autocomplete="off" /></label>
+      <label class="field">中文释义<input class="input" name="meaning" required maxlength="300" placeholder="例　飞机" autocomplete="off" /></label>
+      <span role="status" class="small muted">保存到「收藏的单词」，可以直接用来练习。</span>
+    </div>
+    <div class="dlg-foot"><button class="btn ghost" type="button">取消</button><button class="btn primary" type="submit">保存并收藏</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlg-study-plan" aria-labelledby="study-plan-title">
+  <form method="dialog">
+    <div class="dlg-head"><h3 id="study-plan-title">学习计划</h3><button class="icon-btn" value="cancel" type="submit" aria-label="关闭">×</button></div>
+    <div class="dlg-body">
+      <label class="field">每日目标<select class="input" name="goal" aria-label="每日目标">
+        <option value="5">5 题</option><option value="10">10 题</option><option value="15">15 题</option><option value="20">20 题</option><option value="30">30 题</option>
+      </select></label>
+      <label class="field">每日复习词源<select class="input" name="source" aria-label="每日复习词源">
+        <option value="mixed">单词本优先，基础词补充</option><option value="library">仅日语单词本</option><option value="starred">仅收藏单词</option><option value="starter">仅基础词汇</option>
+      </select></label>
+      <p class="muted">每日复习优先安排到期词和错词，答对后逐步延长复习间隔。每日复习与专项答题计入目标，自由翻卡不计入。</p>
+      <p class="muted">计划、答题记录与复习进度按账号保存在此浏览器。单词本沿用原有的同步设置。</p>
+    </div>
+    <div class="dlg-foot"><button class="btn ghost" value="cancel">取消</button><button class="btn primary" value="save">保存计划</button></div>
+  </form>
+</dialog>
 
 <!-- 打轴条 -->
 <div id="tapbar" class="tapbar" hidden>

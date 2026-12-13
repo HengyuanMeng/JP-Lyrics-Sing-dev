@@ -1,6 +1,6 @@
 // 入口：加载设置 → 初始化各模块 → 绑定全局交互
 import { $, $$, toast, bus, isTypingTarget, hideAllPopovers } from './util.js';
-import { initWorkspace, setAppMode } from './workspace.js';
+import { initWorkspace, setAppMode, restorePage } from './workspace.js';
 import { initSettingsUI, syncSettingsUI } from './preferences.js';
 import { state, lineById } from './state.js';
 import { api } from './api.js';
@@ -314,7 +314,7 @@ async function boot() {
   try { last = localStorage.getItem('jls-last-song'); } catch {}
   if (!(last && state.songs.some(s => s.id === last))) last = state.songs[0]?.id || null;
   if (last) await openSong(last);
-  setAppMode('lyrics');
+  restorePage();
 }
 
 boot().catch(error => {

@@ -48,17 +48,46 @@ function setFocus(on) {
   $('#btn-focus').setAttribute('aria-label', $('#btn-focus').title);
 }
 
-export function setAppMode(mode) {
-  if (!['lyrics','practice','vocab'].includes(mode)) return;
+const pages = { lyrics:'外语跟唱', learn:'今日学习', vocab:'单词本', practice:'卡片练习', kana:'五十音', grammar:'语法', quiz:'专项练习' };
+let studyModule;
+let pageVersion = 0;
+
+function pagePath(mode, detail) {
+  if (mode === 'lyrics') return '';
+  if (mode === 'learn') return '#/learn';
+  return '#/learn/' + mode + (detail ? '/' + encodeURIComponent(detail) : '');
+}
+
+export function restorePage() {
+  const [,root,mode,detail] = location.hash.split('/');
+  let option = '';
+  try { option = decodeURIComponent(detail || ''); } catch {}
+  setAppMode(root !== 'learn' ? 'lyrics' : Object.hasOwn(pages,mode) ? mode : 'learn', option, true);
+}
+
+export function setAppMode(mode, detail = '', restoring = false) {
+  if (!Object.hasOwn(pages,mode)) return;
   hideAllPopovers();
   if (mode !== 'lyrics') {
     if (tapSync.active) {
-      if (!confirm('正在打轴，切换页面将丢弃未保存的打点。继续吗？')) return;
+      if (!confirm('正在打轴，切换页面将丢弃未保存的打点。继续吗？')) {
+        if (restoring) history.replaceState(null,'',location.pathname + location.search);
+        return;
+      }
       finishTapSync(false);
     }
     setFocus(false);
     setEditing(false);
+    if (onSmallDisplay() && document.body.classList.contains('sidebar-open')) toggleSidebar(false, { remember:false });
+    if (state.appMode === 'lyrics') pause();
   }
+  const version = ++pageVersion;
+  studyModule?.leaveStudy();
+  if (mode !== state.appMode || mode === 'quiz') stopSpeech();
+  const path = pagePath(mode, detail);
+  if (!restoring && path !== location.hash) history.pushState(null,'',location.pathname + location.search + path);
+  document.title = 'JP Lyrics Sing · ' + pages[mode];
+  document.body.toggleAttribute('data-study', mode !== 'lyrics');
   if (mode !== 'practice') {
     stopLinePreview();
     practiceOverride = false;
@@ -67,17 +96,29 @@ export function setAppMode(mode) {
   state.appMode = mode;
   document.body.dataset.app = mode;
   for (const button of $$('button[data-app]')) {
-    const active = button.dataset.app === mode;
+    const active = button.dataset.app === (mode === 'quiz' ? 'learn' : mode);
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
   }
   syncDeck();
+  const panel = $('#study');
+  panel.hidden = ['lyrics','vocab','practice'].includes(mode);
+  if (!panel.hidden) {
+    panel.scrollTop = 0;
+    panel.textContent = '正在准备学习内容…';
+    import('./study.js').then(module => {
+      studyModule = module;
+      if (version === pageVersion) return module.openStudy(mode, detail, setAppMode);
+    }).catch(error => {
+      if (version === pageVersion) panel.textContent = '学习内容加载失败，请重新打开。' + error.message;
+    });
+  }
   if (mode === 'practice') {
     pause();
     stopSpeech();
-    openPractice().catch(error => toast('练习加载失败：' + error.message, { error:true }));
+    openPractice(detail).catch(error => toast('练习加载失败：' + error.message, { error:true }));
   }
-  if (mode === 'vocab') openVocab().catch(error => toast('单词本加载失败：' + error.message, { error:true }));
+  if (mode === 'vocab') openVocab(detail).catch(error => toast('单词本加载失败：' + error.message, { error:true }));
 }
 
 function syncDeck(animate = false) {
@@ -137,6 +178,15 @@ function initDeck() {
 
 export function initWorkspace() {
   initDeck();
+  window.addEventListener('hashchange', restorePage);
+  $('#study-plan').onclick = () => import('./study.js').then(module => module.showPlan())
+    .catch(error => toast(error.message, { error:true }));
+  $('#vb-train').onclick = () => setAppMode('practice', $('#vb-scope').value);
+  for (const [id,mode] of [['#vb-scope','vocab'],['#pr-scope','practice']]) {
+    $(id).addEventListener('change', e => {
+      if (state.appMode === mode) history.replaceState(null,'',pagePath(mode,e.target.value));
+    });
+  }
   const wide = matchMedia(wideQuery);
   const adapt = () => {
     toggleSidebar(wide.matches && pinned, { remember:false });

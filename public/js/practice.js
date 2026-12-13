@@ -42,10 +42,13 @@ function aiConfigOrGuide() {
   return cfg;
 }
 
-export async function openPractice() {
+export async function openPractice(scope) {
+  if (scope) ps.scope = scope;
   if (ps.scope === 'song' && !state.song) ps.scope = 'all';
   await syncVocabScopes();
+  if (state.appMode !== 'practice') return;
   $('#pr-scope').value = ps.scope;
+  if (!$('#pr-scope').value) $('#pr-scope').value = ps.scope = 'all';
   await loadPracticeVocab({ preserveProgress: true });
 }
 
@@ -58,6 +61,11 @@ async function loadPracticeVocab({ preserveProgress = false } = {}) {
   ps.loading = false;
   if (!sid) { setEmpty('还没有打开歌曲。可以在上方切换到「全部歌曲」。'); return; }
   ps.loading = true;
+  if (ps.context !== context) {
+    $('#pr-card').hidden = true;
+    $('#pr-review').hidden = true;
+    $('#pr-empty').hidden = true;
+  }
   setStatus('正在准备题目…');
   try {
     const res = await api.vocab(sid);
@@ -70,6 +78,7 @@ async function loadPracticeVocab({ preserveProgress = false } = {}) {
       // 牌堆和历史共享词条对象，刷新释义等数据而不改变抽题进度。
       entries.forEach((entry, i) => Object.assign(ps.entries[i], entry));
       ps.loading = false;
+      $('#pr-card').hidden = false;
       render();
       setStatus('已继续上次练习');
       return;
@@ -217,7 +226,7 @@ function bindCardSwipe() {
 }
 
 function flip() {
-  if (!cur() || swipeLock) return;
+  if (!cur() || ps.loading || swipeLock) return;
   ps.flipped = !ps.flipped;
   render({ animate: true });
 }
