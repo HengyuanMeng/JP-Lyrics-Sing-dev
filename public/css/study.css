@@ -78,7 +78,7 @@ body:not([data-study]) .app-tabs button:not([data-app=lyrics],[data-app=learn]) 
 .s-hero {
   position:relative; overflow:hidden; align-self:stretch; display:flex; align-items:center;
   min-height:clamp(262px,23vw,316px); padding:clamp(24px,3vw,44px); color:#fff;
-  background:linear-gradient(96deg,#272358fa,#332a63e6 23%,#37265969 51%,transparent 74%),url(../art/study-coast.svg) right center / cover no-repeat,#464881;
+  background:linear-gradient(96deg,#272358fa,#332a63e6 23%,#37265969 51%,transparent 74%),url(../art/study-coast.webp) right center / cover no-repeat,#464881;
 }
 .s-hero-copy { display:grid; gap:14px; position:relative }
 #study .s-hero h1 { font-size:clamp(34px,3.5vw,50px); text-shadow:0 4px 20px #31275c47; font-weight:720 }
@@ -93,10 +93,7 @@ body:not([data-study]) .app-tabs button:not([data-app=lyrics],[data-app=learn]) 
 .s-record > .s-row { margin-top:-6px }
 .s-overview { display:flex; gap:clamp(14px,2.4vw,38px); align-items:center }
 .s-ring { position:relative; isolation:isolate; flex:none; width:clamp(88px,8vw,116px); aspect-ratio:1; display:grid; place-content:center; text-align:center; line-height:1.15 }
-.s-ring:before {
-  content:""; position:absolute; inset:0; background:conic-gradient(var(--accent) var(--done),var(--lit) 0deg);
-  border-radius:50%; mask:radial-gradient(farthest-side,transparent calc(100% - 8px),black calc(100% - 7px));
-}
+.s-ring svg { position:absolute; inset:0; width:100%; height:100% }
 .s-ring strong { font-size:30px; font-weight:650 }
 .s-metrics { flex:1; display:grid; gap:14px }
 .s-metrics .s-row { justify-content:flex-start; font-size:13px; gap:7px; color:var(--text-2); flex-wrap:nowrap }
@@ -283,3 +280,10 @@ body:not([data-study]) .app-tabs button:not([data-app=lyrics],[data-app=learn]) 
   [data-study] .top-actions :is(#btn-theme,#btn-account) { display:none }
 }
 @media(prefers-reduced-transparency:reduce) { #study { --soft:var(--surface) } }
+
+@media (pointer:coarse) {
+  #study :is(.s-tile,.s-lessons) {backdrop-filter:none}
+  [data-theme=dusk] #study .s-tile {background:linear-gradient(126deg,#353765eb,#23254ae8)}
+  #study .s-dashboard :is(.s-tile,.s-hero,.s-skill,.s-icon) {box-shadow:none}
+  #study .s-hero :is(h1,.s-intro,.s-plan) {text-shadow:none}
+}

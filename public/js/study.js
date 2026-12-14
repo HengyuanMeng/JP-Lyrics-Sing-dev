@@ -37,6 +37,48 @@ const storageKey = () => 'jls-study-v1:' + (authUser()?.id || 'guest');
 let active, navigate, controller, profile, bank = [], currentKey, round;
 let kanaType = 'h', kanaGroup = 0, showReading = true, lessonIndex = 0;
 const fallback = new Map();
+// Share one local scan across dashboard, quizzes and idle prefetch.
+let cached, warmTimer, dashboard;
+function prepareBank(){
+  if(cached) return cached;
+  const task=api.vocab('all',{study:true}).then(async result=>
+    result.bank || wordBank(result.entries,(await api.settings()).vocabNotes));
+  cached=task;
+  task.catch(()=>{if(cached===task)cached=null;});
+  return task;
+}
+export function primeStudyBank(){
+  if(!document.hidden && typeof Worker!=='undefined') prepareBank().catch(()=>{});
+}
+export function warmStudy(){
+  if(active || dashboard || document.hidden || typeof Worker==='undefined')return;
+  const task=prepareBank();
+  task.then(prepared=>{
+    const warm=()=>{
+      if(active || dashboard || document.hidden || task!==cached)return;
+      // Build the view without navigating or recording progress.
+      dashboardFor(prepared,load(),currentKey);
+      const art=new Image();
+      art.src=new URL('../art/study-coast.webp',import.meta.url);
+      art.decode?.().catch(()=>{});
+    };
+    if(window.requestIdleCallback) requestIdleCallback(warm);
+    else setTimeout(warm,80);
+  }).catch(()=>{});
+}
+function invalidate(){
+  dashboard=null;
+  cached=null;
+  clearTimeout(warmTimer);
+  warmTimer=setTimeout(warmStudy,2000);
+}
+bus.on('local:dirty',e=>{
+  if(e?.type==='settings' && e.keys && !e.keys.some(k=>['songOrder','vocabNotes'].includes(k)))return;
+  invalidate();
+});
+// The bank is built exclusively from local songs and notes. Session validation
+// changes the profile, not these inputs. Actual sync writes still invalidate it.
+for(const name of ['cloud:config-applied','cloud:songs-applied','vocab:notes-changed','song:changed','study:dirty'])bus.on(name,invalidate);
 
 function load() {
   currentKey = storageKey();
@@ -46,6 +88,7 @@ function load() {
 }
 
 function save() {
+  dashboard=null;
   if (currentKey !== storageKey()) return;
   try {
     localStorage.setItem(currentKey, JSON.stringify(profile));
@@ -114,23 +157,34 @@ export async function openStudy(page, detail, go) {
   if (page === 'quiz' && ['kana','grammar'].includes(mode)) return begin(detail);
   controller = new AbortController();
   const {signal} = controller;
-  const settings = await api.settings();
-  if (signal.aborted) return;
-  let entries = [];
+  let prepared;
   try {
-    entries = (await api.vocab('all',{signal})).entries;
+    let task;
+    do {
+      task=prepareBank();
+      prepared=await task;
+      if(signal.aborted)return;
+    } while(task!==cached);
   } catch {
     if (signal.aborted) return;
+    prepared=wordBank([], (await api.settings()).vocabNotes);
     toast('单词本暂时无法读取，仍可练习基础词汇', {error:true});
   }
   if (signal.aborted) return;
-  bank = wordBank(entries, settings.vocabNotes);
+  bank = prepared;
   if (page === 'quiz' && Object.hasOwn(modes,mode)) begin(detail);
   else home();
 }
 
 bus.on('auth:changed', () => {
-  if (active && currentKey !== storageKey()) navigate('learn');
+  if (!currentKey || currentKey === storageKey()) return;
+  dashboard=null;
+  if(active?.page==='learn'){
+    // Keep a pending read alive. Its continuation renders the current profile.
+    profile=load();
+    if(panel().querySelector('.s-dashboard')) home();
+  }else if(active) navigate('learn');
+  else warmStudy();
 });
 
 function historyDialog() {
@@ -170,8 +224,12 @@ function historyDialog() {
 }
 
 function home() {
+  panel().replaceChildren(dashboardFor(bank,profile,currentKey));
+}
+function dashboardFor(bank,profile,owner) {
   const today = dayNumber();
-  const {due,fresh,later} = reviewPlan(bank,profile,today);
+  if(dashboard?.day===today && dashboard.bank===bank && dashboard.owner===owner) return dashboard.node;
+  const {due,fresh,later} = reviewPlan(bank,profile,today,false);
   const s = stats(profile,today);
   const done = s.count >= profile.goal;
   const date = new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long'}).format(new Date());
@@ -195,7 +253,11 @@ function home() {
       dayBox.title = '近七天 · '+total+' 题';
       return dayBox;
     })));
-  record.querySelector('.s-ring').style.setProperty('--done',Math.min(100,100*s.count/profile.goal)+'%');
+  const donePercent=Math.min(100,100*s.count/profile.goal);
+  record.querySelector('.s-ring').insertAdjacentHTML('afterbegin',
+    '<svg viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke-width="9">'+
+    '<circle cx="50" cy="50" r="45" stroke="var(--lit)"/>'+
+    '<circle cx="50" cy="50" r="45" stroke="var(--accent)" pathLength="100" stroke-dasharray="'+donePercent+' 100" transform="rotate(-90 50 50)"/></svg>');
   const exercises = [
     ['meaning','看日语选中文'],['reading','匹配假名读音'],['listening','听发音辨单词'],
     ['lyrics','用你的歌曲练习'],['grammar','把句子补完整'],['errors',s.wrong ? s.wrong+' 道待巩固' : '复盘答错的题'],
@@ -214,7 +276,9 @@ function home() {
     div('s-counts',[['all',songs.length,'日语词条'],['starred',songs.filter(e=>e.starred).length,'已收藏'],
       ['mistakes',songs.filter(e=>e.mistake).length,'闪卡错词']].map(([scope,num,title])=>
       btn('',()=>navigate('vocab',scope),el('b','',num),caption(title)))));
-  paint('s-dashboard',hero,record,skills,div('s-aside',phrase,book));
+  const node=div('s-content s-dashboard',hero,record,skills,div('s-aside',phrase,book));
+  dashboard={day:today,bank,owner,node};
+  return node;
 }
 
 function choices(items,index,select) {

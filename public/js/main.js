@@ -256,6 +256,9 @@ function initCloudUI() {
 }
 
 // ---------------------------------------------------------------- 启动
+function allowWarmup(){
+  return !document.hidden && !navigator.connection?.saveData && (navigator.deviceMemory ?? 4) >= 4;
+}
 async function boot() {
   try {
     state.settings = await api.settings();
@@ -307,14 +310,19 @@ async function boot() {
   bus.on('song:closed', () => { loadSongAudio(null); renderSong(); updateSongHeader(); });
 
   try { setUserDict(await api.dictionary()); } catch {}
-  await refreshLibrary();
-  renderSong();
-  updateSongHeader();
+  if (allowWarmup()) import('./study.js').then(m=>m.primeStudyBank()).catch(()=>{});
+  // song:opened renders the selected row and the populated lyrics together.
+  await refreshLibrary({deferRender:true});
   let last = null;
   try { last = localStorage.getItem('jls-last-song'); } catch {}
   if (!(last && state.songs.some(s => s.id === last))) last = state.songs[0]?.id || null;
-  if (last) await openSong(last);
-  restorePage();
+  if (!last || !await openSong(last)) {
+    renderSong();
+    updateSongHeader();
+    if(last) await refreshLibrary();
+  }
+  if(state.appMode==='lyrics') restorePage();
+  if(allowWarmup()) import('./study.js').then(m=>m.warmStudy()).catch(()=>{});
 }
 
 boot().catch(error => {

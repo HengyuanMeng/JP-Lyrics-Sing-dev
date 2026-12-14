@@ -70,7 +70,7 @@ export function wordBank(entries, notes = {}) {
   return [...merged.values()];
 }
 
-export function reviewPlan(bank, profile, today) {
+export function reviewPlan(bank, profile, today, sorted=true) {
   const due = [], fresh = [], later = [];
   for (const word of bank) {
     if (!word.k && !word.meaning) continue;
@@ -82,6 +82,7 @@ export function reviewPlan(bank, profile, today) {
     else if (card.due <= today) due.push(word);
     else later.push(word);
   }
+  if(!sorted)return {due,fresh,later};
   const priority = e => e.mistake ? 0 : e.starred ? 1 : e.starter ? 4 : e.meaning ? 2 : 3;
   fresh.sort((a,b)=>priority(a)-priority(b));
   const byDue = (a,b)=>profile.cards['review:'+a.t].due - profile.cards['review:'+b.t].due;

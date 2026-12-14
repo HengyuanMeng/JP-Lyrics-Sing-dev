@@ -77,7 +77,7 @@ export function setAppMode(mode, detail = '', restoring = false) {
       finishTapSync(false);
     }
     setFocus(false);
-    setEditing(false);
+    if(state.editing) setEditing(false);
     if (onSmallDisplay() && document.body.classList.contains('sidebar-open')) toggleSidebar(false, { remember:false });
     if (state.appMode === 'lyrics') pause();
   }
